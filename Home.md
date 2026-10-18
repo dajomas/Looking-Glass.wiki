@@ -114,3 +114,17 @@ Right-drag still pans and never edits fog. See [mouse controls](docs/mouse-contr
 The editor also performs a non-mutating state refresh after the first artwork
 load. This provides the refresh previously obtained through the reported Blank
 workaround without blanking the player screen or changing the active map.
+
+## Separate wall editor and UVTT export
+
+Open **Walls → Open wall editor** from a map's fog editor. Add or remove segments,
+choose all six supported wall types, change an existing segment's type and use
+Undo/Redo. **Save wall set** applies the geometry to this map and stores a reusable
+UVTT source. **Download UVTT (current draft)** exports without saving, optionally
+including the canonical map image. Original sources remain immutable.
+
+See [the wall editor guide](docs/wall-editor.md), [usage](docs/usage.md#separate-wall-editor-and-uvtt-saving),
+[API](docs/api.md#dedicated-wall-editor-and-uvtt-export-admin-only) and
+[patch notes](Patch/wall-editor-uvtt.md). No new migration, runtime dependency
+or configuration key is introduced. Blank players before saving changed boundaries:
+existing fog operations are replayed and can reveal different areas.
