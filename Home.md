@@ -64,11 +64,11 @@ cd python && ../.venv/bin/python -m pytest -q
 ## Documentation
 
 - [Usage guide](usage)
-- [Architecture](docs/architecture.md)
-- [RBAC](docs/rbac.md)
-- [Foundry VTT wall import](docs/foundry-import.md)
-- [HTTP API](docs/api.md)
-- [Deployment (Podman, systemd, reverse proxy)](docs/deployment.md)
+- [Architecture](architecture)
+- [RBAC](rbac)
+- [Foundry VTT wall import](foundry-import)
+- [HTTP API](api)
+- [Deployment (Podman, systemd, reverse proxy)](deployment)
 
 ## Reusing a walls database
 
