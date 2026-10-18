@@ -70,7 +70,7 @@ The existing one-off `/walls/inspect` and `/walls` APIs remain compatible and
 do not save their files automatically. The HTML map upload saves valid wall
 sources; a multi-set upload waits for selection instead of choosing index 0.
 
-## Viewer port (6000)
+## Viewer port (5100)
 
 | Method | Path | Purpose |
 |---|---|---|
