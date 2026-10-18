@@ -40,3 +40,44 @@ Deployment changes JavaScript and documentation only. No schema migration or
 server route is added. Hard-reload the admin page after deploying both changed
 scripts together. If artwork/state still fail, retain the visible error and
 inspect the server log; the exact production cause has not been proven.
+
+## Dedicated wall editor: Edit tool
+
+These controls apply to the separate wall editor, not to fog Reveal/Hide modes.
+Choose **Edit** in the Tool menu, then left-click/tap within 10 screen pixels of
+an existing segment to open its endpoint/type dialog. Alternatively, a stationary
+**right-click** or **Ctrl+left-click** within the same tolerance opens that dialog
+from any tool, without
+changing the selected tool or running Add/Remove/Change-type. The nearest segment
+wins; zoom in to distinguish overlapping lines. Right-drag still pans rather
+than opening the dialog; Ctrl+left-drag also pans rather than opening it. Browser
+context menus are suppressed in both the map viewport and the endpoint/type
+popup, including contextmenu events delivered after the popup has opened. Browser
+menus outside those areas are not disabled. Opening the dialog cancels a pending
+Add-wall start; either shortcut on empty space preserves it. Unmodified primary
+clicks and touch taps retain the selected tool's behavior.
+
+The popup contains Endpoint 1 X/Y, Endpoint 2 X/Y, and all six wall types. Values
+are map-image coordinates; mouse zoom and endpoint snapping do not rescale or
+snap typed values. Coordinates outside the image are clamped to its edge when
+applying; existing outside endpoints are shown at the edge when opening Edit. **Apply to draft** (or Enter in a coordinate field) makes one
+undoable local edit; **Cancel** or Escape makes none. Tab and Shift+Tab stay
+inside the modal, and viewport shortcuts do not run while it is open.
+
+After applying, use Undo/Redo as usual. Save wall set persists changes; Download
+UVTT includes unsaved draft edits without applying them to players. The existing
+screen-pixel wall-width controls, fog controls and player display are unchanged.
+See [wall-editor.md](wall-editor.md) for validation and save/boundary details.
+
+## Dedicated wall editor: clicks outside the artwork
+
+In Add wall mode, clicking outside the image (within the viewport) places the
+pending dot at the nearest image edge/corner. Both endpoints are clamped to
+X = 0..image width and Y = 0..image height, including when endpoint snapping is
+on. Panning or zooming never changes these bounds into browser-window bounds.
+
+Edit, right-click and Ctrl+left-click may select a visible imported wall outside
+the image. The dialog shows bounded coordinates, but Apply is still required to
+change the draft. Typed outside values are also clamped on Apply. Cancel/Escape
+leaves the original coordinates unchanged; Undo restores a corrected wall.
+If clamping would make both endpoints coincide, no edit is applied.
