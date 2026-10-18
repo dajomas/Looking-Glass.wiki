@@ -1,0 +1,94 @@
+# Usage guide
+
+## Setup and preparation
+
+Start Looking Glass, sign in with the initial superadmin account and change its
+password. Create admin/DM and viewer accounts. Create a campaign, import maps,
+and assign viewers from its campaign page. Ports follow your configuration.
+The original single-map import accepts an image, optional Foundry VTT / UVTT
+walls, and an optional name. The additional batch section accepts multiple
+images and independent wall files; see campaign-batch-import.md.
+
+## Saved sources and dropdown values
+
+Save wall sources once in the campaign, choose a saved source and wall set,
+and apply. Wall sets are naturally alphabetised while retaining their original
+import indices. Applying does not ask for confirmation. The same source/set can
+be used for several maps; applying affects only its target map. The removed
+one-off importer is not restored by this update.
+
+Valid selected values stay visible after Apply, source-list refresh and page
+reload. Browser-local choices are keyed by page, target map and (for wall sets)
+source ID. A choice is restored only if its option still exists and the dropdown
+is ready. Changing source cannot restore a set from a different source. Choosing
+the blank option explicitly clears that preference. The map switch remains
+server/URL-authoritative, not restored to a different map by browser storage.
+Browser storage can be unavailable; the controls still work without persistence.
+This is UI selection memory, not a database association inferred from the menu.
+
+## Wall legend: Show and Enabled
+
+Each type has two independent controls:
+
+- **Show** immediately shows/hides that category in the DM overlay only. It is
+  remembered in this browser per map. Hiding it does not remove its boundaries.
+- **Enabled** controls whether the type participates in area calculations after
+  **Apply wall types**. These settings are saved per map on the server, survive
+  reload/reimport and affect both DM area detection and player composites.
+
+Disabled segments remain stored and are displayed passively unless hidden.
+They can be re-enabled without reimport. Ethereal walls never block even when
+Enabled is checked. Door and secret-door boundaries also require Doors split
+areas. The overall Show walls toggle still controls the entire DM overlay.
+Changing boundaries can merge rooms and expand previous reveals. Blank the
+viewer before applying boundary changes during play. Apply is immediate.
+
+The legend colours are magenta normal walls, blue doors, purple dashed secret
+doors, green windows/terrain, yellow dashed invisible walls and grey passive/
+ethereal walls. Alignment uses image=(wall-offset)*scale. Apply alignment after
+adjusting scale, offset or nudges; no confirmation is shown.
+
+## Opening an editor and revealing
+
+Artwork loads independently from map metadata. If metadata/walls or the mask
+fail, an explicit error and **Retry loading map** control are available. A
+15-second poll can also recover missing initial metadata. Artwork changes get
+new image URLs. If a failure persists, retain the visible error and inspect the
+server log rather than resetting the database. This update does not claim to
+repair arbitrary missing images or an unrepaired older schema.
+
+Reveal and Reveal all warn if this map is not shown to players. They still save
+the operation on the edited map; they do not silently switch the active display.
+The warning uses the server's active-state response and a persistent not-shown
+notice, so it is not only a potentially stale initial browser indicator.
+
+## Showing and switching maps
+
+Every Show/editor map switch checks the target's live or last-displayed reveal
+state afresh. Empty or fully hidden histories start with reset reveals without
+a dialog. Restorable histories offer Restore/Reset/Cancel. Check failures make
+no display change. An editor dropdown switch activates its target before
+navigation; directly opening an editor remains edit-only. Blanking needs no
+restore choice. Display Reset clears old undo history; toolbar Reset remains
+undoable. Delete and toolbar-reset confirmations remain; Apply has none.
+
+## Viewer framing
+
+On each map/fog version change, the viewer fits and centers the bounding box of
+all currently revealed pixels with a small margin. It does not reveal additional
+pixels or send raw walls/images. With no revealed pixels it fits the full fogged
+map. Manual pan/zoom works until the next update; Fit and resize frame the current
+revealed region. With separated visible rooms it fits their combined extent,
+not just the most recently clicked room.
+
+## At the table and deployment
+
+Click bounded rooms to reveal/hide; use Undo, Reveal all, Reset, player preview
+and Blank as needed. F fits, the wheel zooms and dragging pans. Always inspect
+the exact player preview after geometry changes.
+
+Stop the service and back up the data directory before installing. Restart to
+apply migration 4, then hard-reload DM and viewer tabs. Migration 4 adds a separate
+per-map wall-type settings table; it leaves migration 3, cache tokens, snapshots,
+source uploads and any legacy disabled_wall_types column intact. See
+map-controls.md and the Patch notes for compatibility and test limitations.
