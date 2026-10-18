@@ -63,7 +63,7 @@ cd python && ../.venv/bin/python -m pytest -q
 
 ## Documentation
 
-- [Usage guide](usage.md)
+- [Usage guide](usage)
 - [Architecture](docs/architecture.md)
 - [RBAC](docs/rbac.md)
 - [Foundry VTT wall import](docs/foundry-import.md)
