@@ -128,3 +128,35 @@ See [the wall editor guide](docs/wall-editor.md), [usage](docs/usage.md#separate
 [patch notes](Patch/wall-editor-uvtt.md). No new migration, runtime dependency
 or configuration key is introduced. Blank players before saving changed boundaries:
 existing fog operations are replayed and can reveal different areas.
+
+
+## Door arrows and click-to-reveal
+
+Revealed rooms show arrows toward ordinary blocking doors leading to hidden rooms, on both admin and viewer displays. The fog controls provide independent Show door arrows (admin) and Show door arrows (viewer) toggles, saved per map. New maps default both on. Existing regular and locked arrow color preferences are preserved when either display is hidden.
+
+In the admin fog editor, left-click or tap a visible arrow to reveal the area behind its door, even in Hide mode. The reveal is a normal undoable fog action and updates connected viewers. The player viewer remains read-only. Secret doors do not produce hints. See `docs/usage.md` and `Patch/door-arrows.md`.
+
+
+## Locked and unlocked doors
+
+The wall editor supports **Locked Door** (dashed orange) and **Unlocked Door** (solid orange). Locked-door arrows default to orange with a separate per-map color picker; unlocked-door arrows use the regular door-arrow color. On the admin screen a locked arrow ignores a single click and unlocks on double-click without revealing fog. An unlocked arrow reveals normally; double-clicking an unlocked door segment or arrow locks it without revealing. Reset restores each door's authored state. Viewer controls remain read-only. This patch does not include the rolled-back Center/Fit toggles. See `docs/usage.md` and `Patch/locked-doors.md`.
+
+
+## Independent arrow visibility
+
+Show door arrows (admin) controls the DM overlay/click targets; Show door arrows (viewer) controls the player image and exact viewer-image preview. Either screen can show arrows while the other hides them. Wall visibility, runtime lock state and fog history are unaffected. Migration 9 preserves each map's previous shared setting on both screens. The rolled-back Center/Fit controls remain excluded.
+
+
+## Viewer double-click room zoom
+
+In the player viewer, double-click a revealed room to fit and center that room. Double-click it again while it is already fitted and centered to return to the overview of all revealed areas. A double-click on another room focuses that room instead. Hidden areas do nothing. The Fit button/F shortcut always returns to the revealed-area overview. This is local read-only camera navigation: it never reveals fog or changes doors. See `docs/usage.md` and `Patch/viewer-room-zoom.md`.
+
+
+## Admin-controlled viewer zoom
+
+Double-click a revealed area in the admin fog editor to send the existing room-focus/overview toggle to connected viewer screens, without moving the admin camera. Ordinary area single-clicks wait 400 ms so the first click cannot reveal/hide fog before a double-click is recognized. Door and arrow gestures keep priority. Double-clicking directly in the viewer remains unchanged. The map must already be shown to players; hidden areas do not send commands. See `docs/usage.md` and `Patch/admin-viewer-zoom.md`.
+
+
+## New reveals return focused viewers to overview
+
+Whenever an additional revealed area appears, viewers focused on a specific room automatically leave that focus and fit/center all currently visible areas. This applies to focus chosen locally or from an admin double-click. Detection uses revealed-area membership, not just image versions, counts or the overall rectangle, so arrow/color/lock-only changes and repeated reveals of an already visible room do not unnecessarily clear focus. No database migration or new controls are added.

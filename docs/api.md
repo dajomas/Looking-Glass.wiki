@@ -157,3 +157,85 @@ program edits the standard fields; remove looking_glass to import only the
 standard geometry. Ordinary UVTT and Foundry parsing remain unchanged.
 Unlike empty Foundry scenes, an explicitly empty UVTT set is retained.
 See [wall-editor.md](wall-editor.md) for fallback semantics and limitations.
+
+
+## Door arrow settings and actions
+
+Admin map payloads include `door_arrow_color` (`#RRGGBB`), `door_arrows_enabled` (boolean, default true) and `work_scale` (work pixels per source image pixel).
+
+- `POST /api/maps/{map_id}/door-arrows`: authenticated campaign manager plus CSRF. Accepts partial JSON updates `{"enabled":false}`, `{"color":"#46c0ff"}`, or both. Omitted/null fields preserve current values. Enabled must be a strict JSON boolean; color is a six-digit hexadecimal string, normalized lower-case. Saves preferences, bumps fog version, broadcasts refresh and returns map state without adding a fog action/checkpoint.
+- `GET /api/maps/{map_id}/door-arrows.png`: management-only, no-store RGBA overlay at work resolution; transparent when disabled.
+- `POST /api/maps/{map_id}/door-arrows/reveal`: authenticated campaign manager plus CSRF. Body: `{"x":175.5,"y":100.5,"cache_token":"<map incarnation>","walls_version":1,"fog_version":1}`. Coordinates identify the clicked visible arrow pixel in image space, not a client-selected target room. The server recomputes the enabled arrow and resolves a verified open pixel in the opposite hidden area. A successful request appends one ordinary reveal operation, bumps fog version, checkpoints if active, broadcasts normal refresh and returns the updated map payload with `area_fraction` and `leak_warning`.
+
+The click endpoint holds a SQLite write transaction across stamp validation and mutation. Stale incarnation/version stamps or a point with no enabled visible arrow return 400 without a fog write. Repeating the same click stamp is rejected after the first reveal. Management authorization is checked before topology use. Viewer endpoints remain unchanged and read-only: only composited imagery is delivered, never hidden target coordinates or wall geometry.
+
+
+## Locked and unlocked doors
+
+Wall edit/import/export type validation now accepts `locked_door` and `unlocked_door`. Existing wall row arrays remain `[x1,y1,x2,y2,kind,blocks]`. Runtime effective kinds are returned in fog-editor map state; the dedicated wall editor returns authored kinds. Admin-only map payloads additionally contain `managed_doors` (wall ID, effective kind and calibrated endpoints), `door_arrows` (wall ID, kind and work-space polygon), and `locked_door_arrow_color`. Viewer state schemas are unchanged; viewers receive composited arrow colors but no mutation capability.
+
+The existing management/CSRF-protected appearance endpoint `POST /api/maps/{map_id}/door-arrows` accepts optional `locked_color` (`#RRGGBB`, normalized lower-case), alongside existing `color` and `enabled`. Omitted/null fields preserve saved values. Saving bumps fog version and notifies active viewers without appending a fog operation.
+
+New management/CSRF-protected `POST /api/maps/{map_id}/door-action` body:
+
+```json
+{"x":175.5,"y":100.5,"wall_id":4,"gesture":"double","hit":"arrow","mode":"reveal","tolerance":10,"cache_token":"<map token>","walls_version":1,"fog_version":1}
+```
+
+`gesture` is single/double; `hit` is arrow/wall; `mode` is reveal/hide (default reveal). `tolerance` is an image-space wall-hit radius, >0 and <=500 (UI uses 10/screen scale). The server serializes map authorization, incarnation/version validation, current raster arrow/segment hit validation, and mutation in one SQLite write transaction. Wrong/stale targets return 400 with no fallback mutation. Responses are updated map state plus `door_action`: none, unlock, lock, reveal, or hide. Reveals/hides also include existing area fraction/leak-warning fields and active checkpoints.
+
+Locked singles and locked wall doubles return none. Locked arrow doubles unlock. Unlocked doubles lock without a fog action. Unlocked arrow singles reveal; segment singles honor mode. Runtime lock/unlock bumps wall/fog versions and broadcasts refresh, but never adds a reveal operation. The legacy arrow-reveal endpoint cannot reveal through a locked arrow. Viewer permissions remain unchanged. Reset deletes runtime overrides as part of restoring fog/design state.
+
+
+## Independent arrow visibility API
+
+The management-only map payload adds `admin_door_arrows_enabled` and `viewer_door_arrows_enabled`. Existing `door_arrows_enabled` remains an alias for the admin flag and is still used to generate admin overlays/hit geometry.
+
+`POST /api/maps/{map_id}/door-arrows` retains management authorization and CSRF, accepts strict optional booleans `admin_enabled` and `viewer_enabled`, and supports partial updates. Examples: `{"admin_enabled":false}` hides only admin arrows; `{"viewer_enabled":false}` hides only viewer arrows. Omitted/null fields preserve stored values. Existing `color` and `locked_color` behavior is unchanged.
+
+For compatibility, legacy `enabled` still updates BOTH flags. Explicit per-screen fields take precedence over that legacy shared value if both are supplied. The write transaction preserves unrelated flags/colors, fog history, runtime locks and checkpoints. Viewer visibility or either shared color changing bumps fog version and publishes refresh; an admin-only visibility change does neither. The response always returns updated admin map state.
+
+The admin PNG and arrow action endpoints honor admin visibility, never viewer visibility. Viewer images and exact image preview honor viewer visibility, never admin visibility. No viewer write endpoint or viewer-state schema change is needed. Hidden arrows cannot be used as admin click targets; direct wall-segment behavior is unchanged.
+
+
+## Viewer revealed-area framing lookup
+
+New read-only `GET /api/c/{campaign_id}/area-bounds?x=100&y=100&v=<viewer-version>` requires the existing viewer session and campaign-view authorization. Coordinates are source-map image pixels; `v` is the version returned with the currently displayed map. It returns no-store JSON:
+
+```json
+{"ok":true,"version":"1:token-1-2","bounds":{"x":10,"y":10,"width":190,"height":180}}
+```
+
+`bounds` is null for hidden/open pixels, fully hidden maps, invalid/out-of-map positions, or no eligible revealed area at that point. Visible boundary pixels can snap only to a revealed open component; unrevealed open labels are rejected even in a dilated wall fringe. Bounds cover the selected component's currently visible, wall-expanded mask. Responses contain no wall segments, component IDs, hidden room bounds or source artwork.
+
+The endpoint checks active-map identity/version before and after its background framing computation, and rechecks campaign-view permission. A stale version/map change returns the existing 400 error path; blank maps return the existing not-found path. Normal authentication/forbidden behavior is retained. The client discards stale/out-of-order responses and refreshes state after stale/rejected lookups. This GET never adds fog operations, changes locks, checkpoints or versions, or broadcasts a map mutation. Existing state/image/WebSocket response shapes are unchanged.
+
+
+## Admin viewer-zoom command
+
+New admin-only, management-authorized and CSRF-protected `POST /api/maps/{map_id}/viewer-zoom` body:
+
+```json
+{"x":100,"y":100,"cache_token":"<map token>","walls_version":1,"fog_version":2}
+```
+
+Coordinates are source-map image pixels, finite and nonnegative. The endpoint requires that this map is the campaign's active map, validates incarnation/wall/fog versions, reads a consistent fog snapshot and checks that the point resolves to a revealed area. Management permission, active-map identity and versions are rechecked after the background lookup. Hidden/out-of-map points do not broadcast. Inactive/stale targets return the existing 400 error path; management permission failures follow normal authorization handling. It never activates a map, mutates fog/doors, creates checkpoints, bumps versions or writes camera records.
+
+Responses: `{"ok":true,"sent":true,"viewers":2}` when sent to subscribed screens; `{"ok":true,"sent":false,"viewers":0}` when none are connected; hidden/ineligible targets additionally return `"reason":"not-revealed"`. Counts are subscriber counts, not delivery/application acknowledgments.
+
+The existing campaign WebSocket can now carry:
+
+```json
+{"type":"viewer-zoom","command_id":"<unique hex id>","version":"1:token-1-2","point":{"x":100,"y":100}}
+```
+
+No hidden geometry or component IDs are sent. The viewer deduplicates recent command IDs, refreshes if needed, requires the command's map version to match its displayed map, and reuses the unchanged authorized GET area-bounds/local toggle path. Newer commands or local navigation supersede pending work. This does not introduce a viewer write endpoint; the local double-click read-only API and image/state shapes remain unchanged. Commands are live-only and not replayed on reconnect.
+
+
+## Revealed-area change metadata
+
+Authorized `GET /api/c/{campaign_id}/state` map payloads add `revealed_area_signatures`, a sorted array of opaque SHA-256 strings for currently revealed components only. Hidden/empty maps produce an empty array (or existing map:null when blanked). No numeric component labels, hidden-area signatures, room count for hidden geometry, wall coordinates or additional bounds are exposed.
+
+Signatures depend on each visible component's source/work dimensions, location and binary footprint, not on its numeric label, fog operation ID, wall/fog version, arrow preferences/colors or lock kind. They stay stable across cache invalidation/restart when raster geometry is unchanged. This field is snapshot metadata, not a persistent reveal-event log. Existing version/image/area-bounds and remote camera command protocols remain unchanged.
+
+The viewer compares the newly displayed map's signatures to the previously displayed set. A new member clears room focus and uses current `revealed_bounds` for overview. Subsets/reordering/unchanged sets do not trigger a new-area reset. Missing metadata is tolerated for compatibility and retains previous focus behavior. No mutation endpoint or database change is added; normal campaign-view authorization still applies.

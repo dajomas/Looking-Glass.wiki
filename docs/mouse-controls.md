@@ -81,3 +81,23 @@ the image. The dialog shows bounded coordinates, but Apply is still required to
 change the draft. Typed outside values are also clamped on Apply. Cancel/Escape
 leaves the original coordinates unchanged; Undo restores a corrected wall.
 If clamping would make both endpoints coincide, no edit is applied.
+
+
+## Clicking door arrows
+
+On the admin fog editor, left-click or tap a visible enabled door arrow to reveal its adjacent hidden room. The pointer cursor indicates a hit. This takes precedence over the current Hide mode without changing the selected mode; Ctrl+Z undoes it as an ordinary reveal. Right-click remains the inverse of the selected fog mode. Pan/zoom drags, Space-drag and pinch gestures retain their existing behavior. Transparent arrow-image pixels are not clickable. Viewer screens remain read-only.
+
+
+## Locked and unlocked doors
+
+On the admin fog map, a locked arrow requires a double primary click/tap to unlock and never reveals during that gesture. Its single click, and clicks on the locked wall segment, do nothing. A single unlocked arrow reveals normally; a double click/tap on an unlocked arrow or visible door segment locks without revealing. Managed door singles wait 400 ms to distinguish a double. A state change, another target/action, pan, wheel zoom or blur cancels pending clicks. Right-click on locked targets does nothing; unlocked targets retain inverse fog mode. Direct segment tolerance is 10 screen pixels. Viewer screens remain read-only. Reset restores authored door states; Ctrl+Z only undoes fog actions.
+
+
+## Viewer double-click area focus
+
+Viewer only: double primary click a revealed room/area to fit and center it; double-click again at its fitted/centered pose to return to all revealed areas. A different room becomes the new focus. The decision uses actual camera position/zoom, not just a remembered focus flag, so manually achieved matching poses toggle out too. Fit/F always returns to overview. Hidden areas do not respond. Two stationary touch taps use a 400-ms/12-screen-pixel pairing window; drag, Space-drag, pinch/multitouch, wheel, non-primary clicks and cancellation/blur invalidate pending gestures. No fog/door state is modified.
+
+
+## Admin area double-click -> viewer camera
+
+Admin ordinary area single primary click/tap: selected reveal/hide action after 400 ms. Two nearby clicks/taps within that time: cancel that single and toggle room focus/overview in connected viewers instead; no admin camera movement or fog change. Hidden areas are ignored for double-click zoom. Right-click inverse fog mode is still immediate. Door/arrow gestures keep their existing priority and meaning. Pan, Space-drag, pinch/multitouch, wheel/zoom, cancellations, mode/state changes and blur cancel pending area singles. Viewer-local double-click behavior remains unchanged.
