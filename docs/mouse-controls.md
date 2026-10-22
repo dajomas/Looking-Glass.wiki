@@ -57,7 +57,7 @@ menus outside those areas are not disabled. Opening the dialog cancels a pending
 Add-wall start; either shortcut on empty space preserves it. Unmodified primary
 clicks and touch taps retain the selected tool's behavior.
 
-The popup contains Endpoint 1 X/Y, Endpoint 2 X/Y, and all six wall types. Values
+The popup contains Endpoint 1 X/Y, Endpoint 2 X/Y, and all nine wall types. Values
 are map-image coordinates; mouse zoom and endpoint snapping do not rescale or
 snap typed values. Coordinates outside the image are clamped to its edge when
 applying; existing outside endpoints are shown at the edge when opening Edit. **Apply to draft** (or Enter in a coordinate field) makes one
@@ -90,8 +90,13 @@ On the admin fog editor, left-click or tap a visible enabled door arrow to revea
 
 ## Locked and unlocked doors
 
-On the admin fog map, a locked arrow requires a double primary click/tap to unlock and never reveals during that gesture. Its single click, and clicks on the locked wall segment, do nothing. A single unlocked arrow reveals normally; a double click/tap on an unlocked arrow or visible door segment locks without revealing. Managed door singles wait 400 ms to distinguish a double. A state change, another target/action, pan, wheel zoom or blur cancels pending clicks. Right-click on locked targets does nothing; unlocked targets retain inverse fog mode. Direct segment tolerance is 10 screen pixels. Viewer screens remain read-only. Reset restores authored door states; Ctrl+Z only undoes fog actions.
-
+Admin arrow single-click reveals an ordinary/unlocked passage destination.
+Locked/secret singles do nothing. Arrow double-click toggles a locked/unlocked
+passage or discovers a secret using its authored outcome. Segment double-click
+does not change passage state. Portal targets are remote configured Exits; their
+source must be revealed. Exit-only hints are not actionable. Managed singles wait
+400 ms; side IDs distinguish portal Entries. Viewer arrows have no passage
+click/double-click action; existing room-focus navigation remains. See Passages.md.
 
 ## Viewer double-click area focus
 
@@ -101,3 +106,26 @@ Viewer only: double primary click a revealed room/area to fit and center it; dou
 ## Admin area double-click -> viewer camera
 
 Admin ordinary area single primary click/tap: selected reveal/hide action after 400 ms. Two nearby clicks/taps within that time: cancel that single and toggle room focus/overview in connected viewers instead; no admin camera movement or fog change. Hidden areas are ignored for double-click zoom. Right-click inverse fog mode is still immediate. Door/arrow gestures keep their existing priority and meaning. Pan, Space-drag, pinch/multitouch, wheel/zoom, cancellations, mode/state changes and blur cancel pending area singles. Viewer-local double-click behavior remains unchanged.
+
+## Movable portal dialogs
+
+In the wall editor, drag the Portal configuration or overview title bar to move it
+without changing fields. Touch/pen use the same title-bar pointer gesture. Focus
+the title bar and use arrow keys for 10-pixel moves; Shift+arrow moves 50 pixels.
+Center restores a centered position. Dragging form controls does not move the dialog,
+and pointer capture is released on completion/cancellation. Resize keeps the title
+bar on screen. These are still modal dialogs, with a lighter map-visible backdrop.
+
+Opening the overview is read-only. Escape closes the overview first if it is above
+the configuration dialog, retaining its pending edits. Global wall-editor shortcuts
+do not act through the overview. Admin route highlights do not intercept clicks;
+all previous arrow single/double-click and pan/zoom actions retain their behavior.
+
+
+## Cross-map endpoint placement
+
+In the admin fog editor, Add passage endpoint or Pick / move location on map arms
+the next left-click for placement instead of fog editing. Escape cancels placement.
+Clicking an endpoint selects its configuration; no single/double click executes
+travel. Travel requires the explicit Travel / show destination dialog. Endpoints
+use the usual pan/zoom transform and original image coordinates.

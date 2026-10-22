@@ -59,3 +59,138 @@ Double-click a revealed area in the admin fog editor to toggle room focus/all-re
 ## Automatic overview after new reveals
 
 A newly visible area clears viewer room focus and returns to the all-revealed overview, whether focus was chosen in admin or viewer. No extra toggle is needed. This checks actual revealed-area membership, so color, arrow visibility and lock changes alone do not reset focus. Double-click can focus again after the reset; Fit/F and all admin door gestures retain their behavior.
+
+## Passage controls
+
+Portal configuration lives in the wall editor, separate from coordinate Edit.
+The fog-editor legend includes Portal Show/Enabled controls. Portal type strokes
+are silver, brown for locked/unlocked Entries, red for undiscovered secret Entries;
+secret door strokes remain purple dashed. Only arrow double-click changes runtime
+locks/discovery. Hiding admin arrows disables those actions; segment double-click
+is not a substitute. Viewers remain read-only and see no Exit-only or undiscovered
+secret hints. See [passages](Passages.md) for current behavior and
+[deployment](deployment.md) for upgrade instructions; this supersedes earlier
+segment-double-click descriptions.
+
+## Admin portal pair highlighting
+
+Cycle visible Entry/Exit pairs enables admin-only highlights over the two arrows
+of each qualifying directed route. A complete 1.2-second cycle alternates bright
+yellow (#ffea00) with black outlines and deep blue (#1538d0) with white outlines.
+Both phases are full opacity, with 4-screen-pixel outlines and a light/dark halo.
+The slider sets 1–15 seconds per route (default 5); it does not change color cadence. Both endpoint polygons must intersect
+the viewport and at least two routes must qualify. Pan/zoom updates the set. Each
+incoming Entry gets a turn even when several share an Exit; Both uses its displayed
+arrow polygon. The status line names the current sections and compass sides.
+
+Uncheck to pause. Dwell/enabled settings are browser-local per map, not server
+settings. Loading/mutations, hidden tabs, disabled arrows or an insufficient visible
+route set clear the highlight and cancel its timer. Exact raster arrow alpha clips
+the presentation overlay; it has pointer-events:none. Normal arrows remain present
+and clickable throughout, and the viewer image is never animated. Reduced motion
+uses a steady full-opacity yellow/black-outline highlight. Route selection still
+advances at the chosen dwell. See [passages](Passages.md) for route selection and
+[wall editing](wall-editor.md) for label and highlight presentation.
+
+
+## Viewer portal and discovered-secret arrow exceptions
+
+When **Show door arrows (viewer)** is unchecked, two indented controls appear:
+
+- **Show portal arrows (viewer)**: show eligible portal entry/Both arrows, including discovered secret portal entries.
+- **Show secret arrows (viewer)**: show eligible arrows with a secret origin after discovery, including secret-origin portal entries.
+
+The categories form a union: either matching option is sufficient. An entry whose current state is `secret` is always hidden from players, regardless of all three toggles. Ordinary doors remain hidden when the main toggle is off. Existing revealed-area, blocking-wall, source-side, and doors-split-areas rules still apply; these options never reveal fog or display admin-only exit hints.
+
+The main viewer toggle retains its previous all-eligible-arrows behavior when enabled. Exception choices are saved per map, retained while the main toggle is on, and default to off for both existing and new maps. The admin arrow toggle is independent. Changes are saved immediately and notify connected viewers.
+
+
+## Cross-map passage controls
+
+Map passages is a separate sidebar panel, not a wall type. Add passage endpoint arms
+placement; the next left-click opens the endpoint dialog. Escape cancels. Click a
+marker/sidebar entry to edit. Pick / move location on map preserves the dialog draft
+until Save; coordinates refer to the original image. Ordinary marker clicks do not
+perform fog actions or travel. Right-drag and zoom remain map navigation controls.
+
+Travel… uses saved configuration and requires the source map to be
+active. Inspect destination opens the saved destination in admin only and does
+not activate viewers, change fog or show Restore/Reset. Travel remains the separate
+passage action.
+Create destination endpoint opens the selected map in a new tab; save there, then
+Reload destinations in the source dialog. Reverse links are explicit and independent.
+Show map passage markers (viewer) and Show passage labels (viewer) are unrelated to
+door/portal arrow toggles. Reset passage session states is independent of fog reset.
+See docs/usage.md for the complete workflow, secrecy and arrival-reveal rules.
+
+
+### Sidebar section defaults
+
+Map passages is immediately above Walls. Players, Fog, Map passages, Walls, Saved
+wall sources and Replace map image start closed and act as a peer accordion. The
+wall legend starts open but is never automatically closed/reopened by other panels;
+manual closing is respected until page reload. Nested Alignment is not a peer and
+can open while Walls stays open. Wall-editor panels on the separate wall-editor
+page are unaffected. Passage main actions stay in a fixed modal footer while only
+the form body scrolls.
+
+
+### Independent passage saves
+
+The pinned footer's Save configuration and Update session state actions save only
+their corresponding field groups. Both keep the modal open and preserve pending
+edits in the other group. Each group has its own unsaved-status indicator. Save a
+new endpoint before updating its session state. Close/Escape confirm discard if
+needed; already saved changes remain saved. Travel asks when it would use saved
+values instead of pending edits. See [usage](usage.md) for full scope semantics.
+
+
+### Travel return and reset scope
+
+Travel… opens a confirmation with a destination-specific final Travel label.
+Back to passage or Escape returns to the original passage form with its pending
+configuration/session edits, dirty statuses and scroll intact. It sends no trip or
+fog mutation. Cancellation is disabled during an in-flight trip request. The normal
+Show battle map dialog labels its destructive choice Reset fog and show map and
+explains permanent history removal plus wall-door/wall-passage state reset; it does
+not reset independent cross-map endpoint overrides. This activation reset is not the
+same operation as the fog panel's existing Reset or the endpoint session reset.
+
+## Collapsible map-editor help
+
+The left sidebar’s `? Help` control contains eight independent help topics:
+Players; Fog and navigation; Door arrows; Wall alignment; Wall types; Map
+passages; Saved wall sources; and Replace map image. Help and every topic start
+collapsed on each page load. Expand a heading with a pointer or Tab followed by
+Enter/Space. Multiple topics can remain open, independently of the editor’s
+control-panel accordion. Expansion state is not persisted across reloads.
+
+Saved wall sources contains five further collapsed subsections: Sources and
+wall sets; Save and apply walls; What applying changes; Reuse, refresh and
+delete; Supported files. Closing a parent hides its children without resetting
+their open state until the page is reloaded.
+
+For a campaign with one map, Map passages and its help topic are hidden; the
+other seven help topics remain available. With two or more maps, all eight are
+shown. Reload the editor after changing the campaign’s map count. This changes
+presentation only, not saved endpoints or passage APIs.
+
+Static sidebar instructions live in Help. Live errors, warnings, counts and
+statuses stay beside their controls; action-specific modal guidance is unchanged.
+
+## Help background styling
+
+Help uses lighter blue-grey surfaces than the regular sidebar so instructions
+are visually distinct from operational controls. The outer `? Help` container is
+`#263143`, main topic cards are `#303e53`, and nested Saved wall sources cards
+are `#3a4a61`. Hover and keyboard focus use `#435570`; keyboard focus also keeps
+an accent outline. The regular sidebar remains `var(--bg-2)` (`#1a202c` in the
+default theme). Help text retains `var(--text)`.
+
+These styles apply only inside `#editor-help`. They affect both collapsed
+headings and expanded content without changing disclosure behavior: all help
+topics/subtopics still start closed and open independently. Regular feature
+panels, dialogs, map and viewer are unchanged.
+
+After deploying this CSS-only follow-up, hard-refresh the admin page to bypass
+cached `admin.css`. No template, JavaScript or database changes are required.

@@ -91,7 +91,8 @@ Stop the service and back up the data directory before installing. Restart to
 apply migration 4, then hard-reload DM and viewer tabs. Migration 4 adds a separate
 per-map wall-type settings table; it leaves migration 3, cache tokens, snapshots,
 source uploads and any legacy disabled_wall_types column intact. See
-map-controls.md and the Patch notes for compatibility and test limitations.
+[map controls](map-controls.md), [deployment](deployment.md) and [testing](testing.md)
+for compatibility and validation guidance.
 
 ## Separate wall editor and UVTT saving
 
@@ -128,14 +129,17 @@ exact preview after saving. Download limits follow storage.max_upload_mb.
 The UVTT core has fallback geometry; exact Looking Glass types and nonblocking
 segments use a versioned extension. Other VTTs may interpret extended types
 differently. See [wall editor details](wall-editor.md) and
-[patch notes](../Patch/wall-editor-uvtt.md). This patch adds no migration.
+[deployment](deployment.md). The original dedicated wall editor adds no migration.
 
 ## Sidebar panels and wall appearance
 
-On the battle map screen, Players, Fog, Walls, Saved wall sources, and Wall
-legend and types are separate collapsible sidebar panels. Closing Walls does
-not hide Saved wall sources or Wall legend and types. They start expanded;
-Alignment remains inside Walls and Replace map image retains its behavior.
+On the battle map screen, Players, Fog, Map passages, Walls, Saved wall sources
+and Replace map image start closed. Map passages appears immediately above Walls.
+These peer sections form an accordion: opening one closes any other open peer.
+Wall legend and types starts open, is excluded from the accordion, and stays in
+its manually selected open/closed state while other sections change. Alignment
+starts closed inside Walls and is independent of the peer accordion; opening it
+does not close Walls. These defaults are reapplied on page reload.
 In the wall editor, Save and export below the tools is also collapsible and
 starts expanded. Collapsing panels does not reset controls or discard edits.
 
@@ -149,34 +153,38 @@ UVTT exports, or the player image. Sidebar open/closed state resets on reload.
 
 ## Door arrows: visibility, color and clicking
 
-**Show door arrows (admin)** and **Show door arrows (viewer)** appear above the color pickers. They are independent server-saved per-map preferences. New maps default both on; the upgrade copies the old shared value to both flags on existing maps. Admin visibility controls the admin overlay and arrow hit targets. Viewer visibility controls the composited player image and exact player-image preview. Colors are retained while hidden, and both color inputs remain available if either screen is enabled. Regular arrow color defaults to `#46c0ff`; locked arrow color defaults to `#ff9f43`.
+The admin and viewer arrow toggles are independent per-map preferences. A single
+admin click on an ordinary/unlocked arrow reveals the destination, overriding
+Hide mode. Viewers cannot follow passages. Locked/unlocked doors look ordinary to
+viewers. Undiscovered secrets and Exit-only portal arrows never appear there.
 
-Left-click or tap an arrow in the admin fog editor to reveal the hidden area behind that arrow's door. The cursor becomes a pointer over the visible arrow. This overrides the selected Hide mode for that click only: the selected mode is not changed. Ctrl+Z undoes the resulting reveal normally. Arrows update when the room is revealed, including new arrows toward further hidden destinations. Active-map viewers update through the existing live-refresh mechanism. If the map is not currently shown, the existing offline-reveal warning still applies.
-
-Right-click keeps the normal inverse reveal/hide behavior rather than following the arrow. Drag, Space-drag and pinch remain pan/zoom gestures. Transparent space around an arrow is not a hit target. Clicks are ignored while the displayed fog/arrow overlay is loading or a write is in progress. A stale or rejected arrow click refreshes state and never falls through into a normal hide/reveal click. Viewer screens remain read-only; players cannot use arrows to change fog.
-
-Only ordinary blocking doors separating distinct raster rooms with exactly one revealed side receive arrows. Secret doors, nonblocking/disabled doors, and map-edge segments without open areas on both sides are excluded. Arrow pixels are clipped to revealed open areas, independently of admin wall-overlay visibility. Detection inherits room-reveal gap/resolution limitations; tight rooms may clip arrows. Arrows follow hide/reveal/undo/reset/restore and boundary changes. Changing arrow visibility/color does not modify room reveals or add fog operations.
-
+Regular door arrows require a revealed source and hidden adjacent area. Secret
+door arrows persist after discovery/use. Portal arrows persist after remote
+reveal. Entry arrows are clipped to revealed source areas; admin-only Exit hints
+may appear in fog when an incoming Entry is visible. Raster sampling, wall gaps
+and tight rooms have the same limitations as area reveal. See Passages.md.
 
 ## Locked and unlocked doors
 
-Design doors in the wall editor using Locked Door (`locked_door`, dashed orange `#ff9f43`) or Unlocked Door (`unlocked_door`, solid orange `#ff9f43`). The fog editor shows the current play-time type; the wall editor shows the authored design.
-
-| Admin target | Single primary click/tap | Double primary click/tap |
+| Admin target | Single click | Double click |
 |---|---|---|
-| Locked door arrow | No action | Unlock only; destination fog stays unchanged |
-| Locked door segment | No action | No action; use its arrow to unlock |
-| Unlocked door arrow | Reveal the area behind the door, even in Hide mode | Lock only; do not reveal |
-| Unlocked door segment | Normal selected reveal/hide mode | Lock only; do not reveal |
+| Locked arrow | No action | Unlock, fog unchanged |
+| Unlocked arrow | Reveal destination | Lock, fog unchanged |
+| Undiscovered secret arrow | No action | Discover as configured, fog unchanged |
+| Normal portal Entry arrow | Reveal remote destination | No action |
+| Exit-only hint | No action | No action |
+| Door segment | Existing manual fog rules | No passage-state change |
 
-Managed door clicks wait 400 ms to distinguish a single from a double. Another target, a state change, another mutation, panning, wheel zoom or window blur cancels a pending click rather than allowing a delayed reveal on stale geometry. Drag/pinch behavior remains PanZoom behavior. Right-click on a locked target does nothing; right-click on an unlocked target retains the ordinary inverse fog mode. Direct segment hits use a 10-screen-pixel tolerance, adjusted for zoom. Hiding arrows prevents arrow interactions; visible unlocked segments can still be double-clicked to lock. Locked segments are protected from accidental single-click fog actions even when their overlay is hidden.
+Managed arrow singles wait 400 ms so a double gesture cannot first reveal.
+State changes, another target, drag, wheel or blur cancel pending clicks. Portal
+Entry sides have separate gesture identities. Secret portal state is independent
+per Entry; Exit roles have no state. Configure secret outcomes in the wall editor.
 
-Locked door arrow color is a separate server-saved per-map picker beside the regular arrow color. Its default matches orange door walls; changing it affects locked arrows on both admin and viewer screens, not wall colors. Unlocked arrows always use the regular arrow picker, not the locked-arrow picker. Each screen's visibility toggle covers regular, locked and unlocked arrows together, independently of the other screen. Secret doors still do not generate hints. Viewer accounts cannot change door/fog state.
-
-Locking and unlocking are persistent play-state changes, not fog-history actions; Ctrl+Z undoes reveals/hides but does not toggle locks. They preserve the revealed mask, even if Locked/Unlocked type boundary settings differ: boundary participation follows the authored type during play. Both door types still honor Doors split areas. Locks govern the door controls, not a DM's ability to manually reveal another room or use Reveal all.
-
-Reset both covers the map and restores every door's authored locked/unlocked type. Choosing Reset when activating a map does the same. Undoing a fog Reset can restore fog history but does not restore discarded runtime lock changes. Switching maps with Restore and restarting the service retain runtime states. Saving/replacing a wall design discards runtime overrides for that wall set and establishes a new designed state. UVTT export from the wall editor uses the authored design, not session overrides.
-
+Fog Undo affects reveal/hide history, not locks or discovery. Reset restores
+authored states and hides secrets again; Restore/restart retains runtime state.
+Saving/replacing walls clears runtime overrides for the replaced set. Export
+contains authored states only. Locks never prevent a DM's manual reveal tools.
+Locked door arrow color customizes the admin hint; viewers use the regular color.
 
 ## Independent admin and viewer arrow visibility
 
@@ -187,7 +195,7 @@ Reset both covers the map and restores every door's authored locked/unlocked typ
 | Off | On | Players see hints; DM arrow overlay and arrow click targets are hidden. |
 | Off | Off | Neither display shows arrows; saved colors are retained. |
 
-These settings affect arrow indicators, not actual door wall segments or the map image. Show walls and per-type Show controls are unchanged. Hiding admin arrows prevents unlocking through a hidden locked arrow; visible unlocked wall segments can still be double-clicked to lock as before. Viewer hints remain noninteractive. The in-editor Player preview (opaque fog) is still the admin overlay with opaque fog; use Open exact player image for the viewer-specific arrow setting.
+These settings affect arrow indicators, not actual door wall segments or the map image. Show walls and per-type Show controls are unchanged. Hiding admin arrows prevents unlocking through a hidden locked arrow; wall segment double-clicks do not toggle passage state. Viewer hints remain noninteractive. The in-editor Player preview (opaque fog) is still the admin overlay with opaque fog; use Open exact player image for the viewer-specific arrow setting.
 
 Both flags survive reloads/restarts and map activation/Reset. Switching visibility does not change designed/runtime door types or fog operations/checkpoints. An admin-only visibility update does not bump the viewer's image version or notify viewers; other admin tabs receive it on the existing 15-second poll. Viewer visibility/color changes use the existing live image refresh. Color inputs are disabled only when both screens are off or saving is in progress. Failed saves restore confirmed values.
 
@@ -213,7 +221,7 @@ Viewer-local double-click, Fit/F, drag, wheel, pinch and resize behavior remain 
 
 To separate area double-clicks from fog actions, ordinary primary single-clicks now wait 400 ms. A nearby second click within that interval cancels the pending single and sends zoom instead—even in Hide mode—so the gesture does not reveal/hide a room first. The double-click tolerance is 12 screen pixels. Right-click inverse fog actions remain immediate. Another target, state/mode change, mutation, camera movement, drag, pinch, pointer cancellation, keyboard/resize or window blur cancels pending area work rather than allowing a delayed fog action.
 
-Regular arrows and managed door/arrow gestures take priority and are not reinterpreted as area zoom: regular arrow reveal, locked-arrow double-click unlock and unlocked door/arrow double-click lock remain unchanged. A hidden-area double-click sends no zoom and does not fall back to revealing it; use a single click to reveal normally. The selected map must already be active on viewers—this action never activates or switches maps automatically.
+Regular arrows and managed door/arrow gestures take priority and are not reinterpreted as area zoom: regular arrow reveal, locked-arrow double-click unlock and unlocked-arrow double-click lock remain unchanged. A hidden-area double-click sends no zoom and does not fall back to revealing it; use a single click to reveal normally. The selected map must already be active on viewers—this action never activates or switches maps automatically.
 
 Commands use live WebSockets and are ephemeral, not stored camera preferences. The admin reports when no viewer screens are connected. Disconnected or not-yet-opened screens do not replay old zoom commands; issue the double-click again after reconnecting. The success toast counts subscribed screens, not confirmed camera acknowledgments. Reload both admin and viewer tabs after installing this update. Camera commands do not change fog operations, locks, checkpoints, versions, arrow visibility or the database.
 
@@ -227,3 +235,364 @@ The new area need not expand the outer visible bounding box. Replacing one visib
 After the overview reset, a fresh explicit admin/viewer zoom can focus a room again. Old in-flight area lookups cannot restore the discarded focus. The viewer applies the reset with the newly decoded map image; a newly visible area inside unchanged overview bounds still triggers it. Detection compares the last displayed state with the next displayed state, rather than replaying transient states that never reached the viewer.
 
 Areas follow the fog engine's raster room components. Changing wall geometry/calibration or boundary settings can change those components' footprints and may reset focus as newly represented visible areas. Routine lock/unlock keeps those footprints unchanged. Existing manual pan/zoom, overview behavior, Fit/F and both double-click paths are otherwise unchanged. Reload viewer tabs after the upgrade.
+
+## Portal authoring
+
+Open Walls → Open wall editor → Portal configuration. Select one Portal section
+and edit its two sides using compass designations (North is the top of the map).
+Fresh sides start Unconfigured; configuring one defaults only an untouched opposite
+side to None. Entry/Both sides select the other Portal section and paired Exit
+heading. Select Exit, Unconfigured or None; Unconfigured/None changes to Exit
+inside the popup. Existing Both targets keep their Entry role, while Entry-only
+targets remain disabled. Every Exit needs an incoming Entry; shared Exits are valid.
+A pair still contains exactly two sections, each allowing at most one None side.
+
+Apply commits popup edits to the draft in one Undo/Redo step. Close/Escape asks
+before discarding unapplied popup edits; previously applied edits remain in the draft. Save/Download rejects incomplete graphs. Reset/unpair keeps both sections as
+Unconfigured Portal elements. Stored numeric indices and runtime behavior are
+unchanged. See [passages](Passages.md) and [wall editing](wall-editor.md).
+
+## Portal overview and matching visible arrows
+
+Use Portal overview in the wall editor to inspect every side's authored role,
+initial state, discovery outcome and counterpart connections. Use the overview
+inside Portal configuration to include pending local edits without applying them.
+Drag either dialog by its title bar or focus the title bar and use arrow keys;
+Center repositions it. These remain modal dialogs, so the map is visible behind
+them but background edits remain blocked.
+
+The admin fog page highlights one visible Entry/Exit route at a time. Default is
+5 seconds per route, adjustable from 1–15 seconds. The complete color-alternation
+cycle is 1.2 seconds and independent of route dwell. Disable Cycle visible Entry/Exit pairs to pause. Preferences are saved
+only in this browser for this map. Two or more routes must qualify, and both arrow
+polygons must intersect the current viewport; pan/zoom to bring a pair into view.
+Shared Exits and Both roles are matched by exact side, not just by portal wall ID.
+The status line identifies the current sections, compass sides and effective
+Entry state. Viewer images, arrow hit targets and fog operations are unaffected.
+Highlights alternate bright yellow with a black outline and deep blue with a white
+outline at full opacity; neither phase fades away. Reduced-motion preferences use
+a steady bright-yellow highlight while retaining route rotation. Wall-editor
+portal labels now have semi-transparent dark backing badges. See
+[wall editing](wall-editor.md) for presentation details.
+
+
+## Viewer portal and discovered-secret arrow exceptions
+
+When **Show door arrows (viewer)** is unchecked, two indented controls appear:
+
+- **Show portal arrows (viewer)**: show eligible portal entry/Both arrows, including discovered secret portal entries.
+- **Show secret arrows (viewer)**: show eligible arrows with a secret origin after discovery, including secret-origin portal entries.
+
+The categories form a union: either matching option is sufficient. An entry whose current state is `secret` is always hidden from players, regardless of all three toggles. Ordinary doors remain hidden when the main toggle is off. Existing revealed-area, blocking-wall, source-side, and doors-split-areas rules still apply; these options never reveal fog or display admin-only exit hints.
+
+The main viewer toggle retains its previous all-eligible-arrows behavior when enabled. Exception choices are saved per map, retained while the main toggle is on, and default to off for both existing and new maps. The admin arrow toggle is independent. Changes are saved immediately and notify connected viewers.
+
+
+## Cross-map passages (migration 12)
+
+Map passages connect named positions on different maps in the same campaign. They
+are separate from wall-based doors and portals: stairs, ladders, drops and climbs
+can be placed anywhere inside an image without adding an artificial fog boundary.
+
+### Create and connect endpoints
+
+1. Open an admin map and expand **Map passages** in the sidebar.
+2. Choose **Add passage endpoint**, then left-click the map. Escape cancels placement.
+3. Enter the admin name, an optional player-facing label, and the passage type:
+   Stairway (S), Ladder (L), Hole/drop (H), Portal (P), Climb (C), or Custom (X).
+4. Set authored visibility and availability, then select another map and its endpoint.
+   An unlinked endpoint is valid and can be saved before its counterpart exists.
+5. To create a counterpart, select the destination map and choose **Create destination
+   endpoint…**. This opens a new admin tab. Create and save the endpoint there, return
+   to the original dialog, choose **Reload destinations**, then select it.
+6. Optionally check **Create return connection**. This creates an explicit reverse
+   route and refuses to overwrite a destination that already routes somewhere else.
+7. Choose the arrival policy and save. Clicking an existing marker or its sidebar
+   entry opens its configuration. Use **Pick / move location on map** or edit X/Y to
+   reposition it; coordinates are original image pixels, not calibrated wall coordinates.
+
+Connections are directed. A hole/drop can be one-way by leaving the destination
+without an outgoing route. A return connection is independent: changing or deleting
+a route does not silently remove a previously created reverse connection. Several
+sources can share a destination, but each endpoint has at most one outgoing route.
+Passage type changes the marker code, not travel mechanics; configure direction
+explicitly. Selecting Climb for a new endpoint defaults availability to DM approval.
+Use labels such as "Up" or "Down" and DM notes for elevation and skill requirements;
+there is no automatic D&D check resolution.
+
+### Discovery and availability
+
+Authored visibility is **Secret**, **Discovered**, or **Admin-only**. Authored
+availability is **Usable**, **Blocked**, or **DM approval required**. Current-session
+overrides are saved independently and survive restart. Use **Update session state**
+to discover a secret or change its current availability. "Use authored setting"
+clears the respective override. Saving authored settings does not clear overrides.
+
+**Reset passage session states** restores authored values on the current map without
+changing fog, endpoints or links. Ordinary fog resets do not reset these independent
+cross-map states; reset them explicitly when starting a new session. There is no
+combined reset operation in this first release.
+
+### Preview and travel
+
+- **Inspect destination** opens the saved destination in admin only, with no
+  viewer switch, fog mutation or Restore/Reset dialog. New-tab inspection retains
+  the source form draft. If popups are blocked, current-tab inspection asks before
+  abandoning pending edits. Missing/changed saved destinations are rejected.
+- Save configuration changes before using **Travel…**; travel uses
+  the saved record, not unsaved dialog fields.
+- Show the source map to players first. The travel dialog displays the destination,
+  saved arrival policy, current passage state, and estimated area reveal percentage.
+- **Preserve destination fog** switches maps without adding a reveal or restoring an
+  older snapshot. **Reveal destination area** adds a normal area reveal at the target
+  endpoint while preserving all prior exploration on both maps.
+- An arrival on a wall is rejected for area reveal. Move it into the room or choose
+  Preserve destination fog. Large/open-area reveals require explicit confirmation:
+  the engine's existing leak warning, no wall segments, or an area >=50% of the image
+  triggers this confirmation. The percentage is the whole destination component,
+  not just newly visible pixels; already explored regions may still trigger a warning.
+- Secret, blocked and approval-required source passages need an explicit DM override.
+  The override permits this trip only; it does not discover the passage or change
+  availability. Destination discovery/availability does not prevent arrival; it
+  controls that endpoint's own marker and outgoing travel.
+- Confirm **Travel** to switch every viewer of this campaign together and open the
+  destination editor in the DM tab. A click/double-click on a marker never travels.
+
+The server checks the active source map, both endpoint revisions and the destination
+map incarnation/wall/fog versions. If another tab changes them, preview again.
+Travel is transactional and duplicate-safe: repeating an identical request ID and
+payload returns its previous result without revealing or switching twice.
+
+### Player markers and privacy
+
+**Show map passage markers (viewer)** and **Show passage labels (viewer)** are saved
+per map and default on. They are independent from door arrows and portal-arrow
+exceptions. Only currently discovered endpoints whose center is in a revealed open
+region are drawn; the marker and label are clipped to the fog mask. Secret and
+admin-only endpoints never produce player markers. An unlinked discovered endpoint
+can still have a marker; player markers are display-only, not navigation controls.
+
+The server renders the marker into the fogged image. Viewers do not receive endpoint
+IDs, connection records, destination names/coordinates, admin names or DM notes.
+Use player labels suitable for players; blocked/approval state is not exposed in
+marker colors. The admin overlay shows all endpoints, with purple secret markers,
+gray admin-only markers and red outlines for broken links.
+
+The campaign page's **Map passage connections** section lists all endpoints,
+directions, current states and broken links. Deleting an endpoint or destination
+map leaves incoming routes visibly broken, never rerouted. Reconnect them manually.
+If a replacement image makes an endpoint fall outside its map, reposition it before
+travel. Endpoints are not automatically rescaled on image replacement.
+
+### First-release boundaries
+
+One shared active map per campaign; DM-controlled travel only. No tokens, movement
+simulation, split-party viewer groups, cross-campaign routes, automatic skill checks,
+small-radius reveals, endpoint-facing/area shapes, automatic wall associations or
+multi-destination routes. Existing wall-passage logic is unchanged. Cross-map
+endpoints are stored in SQLite; UVTT/Foundry wall exports and saved wall-source
+copies do not include these separate campaign links. Back up the complete data
+folder/database to retain them.
+
+
+### Map passage modal actions
+
+The passage form scrolls inside a dedicated body. Save configuration, Delete endpoint,
+Update session state, Inspect destination, Travel… and Close
+sit in a non-scrolling footer, so the main actions stay visible while editing long
+configuration forms. Delete and Update session state are hidden for a new endpoint.
+Placement and destination-selection helpers remain next to their fields. The footer
+wraps on narrow displays; the dialog remains bounded by the viewport. Travel keeps
+its separate confirmation and transactional arrival policy.
+
+
+### Configuration versus current session state
+
+The Map passage modal has two independent save scopes:
+
+| Action | Saves | Does not save |
+|---|---|---|
+| Save configuration | Name, player label, type, position, authored visibility/availability, destination/return link, arrival policy, notes | Pending session overrides |
+| Update session state | Current visibility and availability overrides only | Pending configuration changes |
+
+Both save immediately to the database and keep the modal open. Each group shows its
+own saved/unsaved status. Saving one group retains unsaved values and dirty status
+in the other, so you can discover a passage without losing an edited destination or
+save a new name without applying a staged lock/discovery change. Use Close when done.
+Saving configuration never resets existing runtime overrides. A "Use authored setting"
+session selection inherits the last saved configuration, not an unsaved field above.
+
+For a new endpoint, save its configuration first; session controls then become
+available without reopening the modal. Controls are disabled while a save is in
+flight. Successful saves refresh the endpoint revision before another save, avoiding
+self-generated stale errors. Rejected/stale saves retain the form drafts and do not
+claim that either scope was saved. A failed map refresh after a committed save is
+reported separately; the save itself remains acknowledged.
+
+Close and Escape ask before discarding pending edits. Confirmed discard does not
+undo either group that was already saved. Page navigation/reload with pending edits
+uses the browser's unsaved-changes warning where supported. Travel still uses saved
+configuration and session state; when pending edits exist, it asks before proceeding
+without them. Inspecting in a new tab neither saves nor discards either draft.
+
+
+### Clear modal actions and returning from Travel
+
+Portal configuration has one Close button, not duplicate Close/Cancel actions.
+Apply configuration to draft still applies one undoable draft update and keeps the
+popup open. Close/Escape needs no extra question for a clean popup; if edits are
+pending, a discard confirmation protects them. Declining leaves them untouched.
+Reset pairing… asks which selected/paired sections will be reset, then stages the
+reset in the popup only. Apply is still required to update the wall draft and
+Save wall set is still required for database persistence; geometry is not deleted.
+
+The passage footer action is Travel… and its final confirmation says Travel to
+[destination map]. It still uses saved configuration/session state, shows the
+source/destination and arrival policy, and retains all server validation/approval
+rules. Back to passage (or Escape) closes the confirmation without executing a trip
+and reopens the same source form, retaining both pending field groups, their dirty
+indicators and body scroll position. The prior focus is restored where available.
+A new attempt performs a fresh preflight; cancelled requests are not reused. While
+a trip request is in flight, cancellation is blocked to avoid implying the server
+operation was stopped. Failed trips remain in the confirmation with an error.
+
+The Show battle map choice now labels its actions Restore saved reveals,
+Reset fog and show map, and Cancel. Reset permanently discards that map's reveal
+history, restores wall-door locks and wall-passage discovery to authored states,
+and shows the map fully covered. Fog Undo cannot undo this activation reset.
+Cross-map endpoint session overrides remain separate and are not reset by it.
+Restore still uses the existing checkpoint semantics; the labels do not change
+activation behavior. Cancel still performs no activation or reset.
+
+## Collapsible map-editor help
+
+The left sidebar’s `? Help` control contains eight independent help topics:
+Players; Fog and navigation; Door arrows; Wall alignment; Wall types; Map
+passages; Saved wall sources; and Replace map image. Help and every topic start
+collapsed on each page load. Expand a heading with a pointer or Tab followed by
+Enter/Space. Multiple topics can remain open, independently of the editor’s
+control-panel accordion. Expansion state is not persisted across reloads.
+
+Saved wall sources contains five further collapsed subsections: Sources and
+wall sets; Save and apply walls; What applying changes; Reuse, refresh and
+delete; Supported files. Closing a parent hides its children without resetting
+their open state until the page is reloaded.
+
+For a campaign with one map, Map passages and its help topic are hidden; the
+other seven help topics remain available. With two or more maps, all eight are
+shown. Reload the editor after changing the campaign’s map count. This changes
+presentation only, not saved endpoints or passage APIs.
+
+Static sidebar instructions live in Help. Live errors, warnings, counts and
+statuses stay beside their controls; action-specific modal guidance is unchanged.
+
+### Help text reference
+
+#### Players
+
+Show to players makes this map the active player display.
+Blank replaces the player display with a waiting screen.
+Open exact player image opens the player rendering in a separate tab so you can check what is visible.
+
+#### Fog and navigation
+
+Select Reveal area or Hide area, then single-click inside a room to change its fog. Single-click actions wait 400 ms so they can be distinguished from double-clicks.
+Double-click a revealed area to toggle player zoom without changing its fog. Clicks on doors and arrows take priority over area clicks.
+Navigate the DM map:
+Right-drag or hold Space and drag to pan.
+Use the mouse wheel to zoom.
+Press F to fit the map.
+
+Shortcuts:
+R — Reveal mode.
+H — Hide mode.
+Ctrl+Z — Undo the last fog action.
+
+#### Door arrows
+
+Single-click a door arrow to reveal through that doorway.
+Double-click a locked door arrow to unlock it without revealing. Double-click an unlocked door arrow to lock it.
+Reset restores the designed door states. Ctrl+Z undoes fog reveals, not door locking or unlocking.
+
+#### Wall alignment
+
+Use Alignment when the wall overlay does not line up with the map image.
+Offset X / Y adjusts the horizontal and vertical position of the source walls.
+Scale X / Y adjusts their horizontal and vertical size.
+Use the arrow buttons for small position adjustments. Hold Shift for a 10-pixel nudge.
+
+Select Apply alignment to save the alignment settings.
+Check the overlay against recognisable features, such as room corners and doorways. If the walls match in one part of the image but drift elsewhere, check the scale as well as the position.
+Coordinate conversion:
+image coordinate = (source wall coordinate − offset) × scale
+The offset is subtracted before scaling. Increasing an offset therefore moves the walls in the opposite direction along that axis.
+
+#### Wall types
+
+Show and Enabled serve different purposes:
+Show controls whether a wall type is visible in the DM’s wall overlay. It does not change the fog boundaries.
+Enabled controls whether a wall type is used when calculating fog boundaries. Select Apply wall types to apply changes to these settings.
+
+Disabling a wall type does not delete its wall segments. You can enable them again later.
+Ethereal walls never form fog boundaries. Whether doors divide the map into separate areas also depends on Doors split areas.
+
+#### Map passages
+
+Map passages connect locations on different maps—for example, stairs between dungeon floors.
+Select Add passage endpoint to create an endpoint on the current map. Click an existing passage marker to edit it.
+Marker letters identify the passage type:
+S — Stairs
+L — Ladder
+H — Hole
+P — Portal
+C — Climb
+X — Custom
+
+A passage endpoint defines one end of a connection. Configure its destination to connect it to an endpoint on another map.
+Creating or editing a passage does not move the players. Travel is a separate DM action.
+
+#### Saved wall sources
+
+##### Sources and wall sets
+
+A saved source is a Foundry VTT or Universal VTT file stored for reuse within this campaign.
+A source can contain one or more scenes. Each scene provides a separate wall set containing its walls and doors. Choose the wall set that matches the current map image.
+
+##### Save and apply walls
+
+Choose a supported file and select Save source. This saves the file to the campaign library; it does not change the current map.
+Select the file under Saved source.
+Select the matching scene under Wall set. Use its name, wall and door counts, and position in the source file to distinguish similar entries.
+Choose your alignment option:Checked: Auto-align for this map calculates alignment for the current map image.
+Unchecked: the map keeps its current offset and scale.
+
+Select Apply selected wall set to replace the current map’s walls.
+Check the wall overlay and player preview. If necessary, adjust the alignment under Walls → Alignment.
+
+Selecting a source or wall set does not apply it. The map changes only when you select Apply selected wall set.
+
+##### What applying changes
+
+Applying a wall set replaces the current map’s existing walls. It does not merge wall sets, change other maps or modify the saved source.
+The map image, Doors split areas setting and existing fog history are retained.
+During play, blank the player display before applying a different wall set. Existing fog actions may reveal different areas when replayed against the replacement walls. Check the player preview and reset fog if necessary.
+
+##### Reuse, refresh and delete
+
+Reuse: select the same saved source on another map in this campaign without uploading it again. Saved sources remain available after a restart.
+Refresh sources: reload the list of saved sources.
+Delete source: remove the source from the campaign library. Walls already applied to maps remain unchanged.
+
+Editing a map’s walls does not update the saved source. To use the source in another campaign, save the file in that campaign separately.
+
+##### Supported files
+
+Supported sources include Foundry scene or adventure JSON, legacy Foundry NeDB .db files, and Universal VTT .dd2vtt, .uvtt and .df2vtt files.
+Foundry LevelDB directories cannot be uploaded directly; export the scene as JSON instead. A .db extension alone does not mean a file is supported—arbitrary SQLite databases are not wall sources.
+
+
+#### Replace map image
+
+Use Replace map image to replace the artwork for the current map.
+Choose an image file, then select Upload.
+After uploading, check that the walls line up with the new image and inspect the player preview before continuing play.

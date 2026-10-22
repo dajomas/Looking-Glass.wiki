@@ -144,29 +144,40 @@ blank-screen update.
 
 ## Shared clickable door arrows
 
-`MapSpec` carries `door_arrow_color` and `door_arrows_enabled`. Migration 5 adds the color (`#46c0ff`); migration 6 adds visibility (`INTEGER NOT NULL DEFAULT 1`, constrained to 0/1). These migrations are unchanged from the previous arrow/toggle patch; click-to-reveal needs no additional schema migration.
+`services/door_arrows.py` shares midpoint/normal sampling, polygons, raster
+rendering and server hit validation. Ordinary doors require distinct adjacent
+labels with one revealed side. Secret-origin doors keep arrows after both sides
+are revealed. Portal Entries resolve to the configured side of the paired element,
+using verified open pixels, never a client-provided destination. Exit hints are
+noninteractive, admin-only and may be drawn outside revealed areas.
 
-`services/door_arrows.py` centralizes geometry for rendering and click resolution. It samples first open pixels on both normals from ordinary blocking door midpoints in calibrated work coordinates. Two distinct labels and exactly one revealed side are required. Each arrow records its revealed-side polygon and a verified open-pixel center in the hidden adjacent label. Its alpha is clipped to revealed open pixels. Secret doors are excluded; disabled visibility returns no arrows.
-
-The fog renderer delegates the admin RGBA overlay to this service and composites the same overlay into the authorized viewer image. Render identity includes enabled/color state and an algorithm marker, avoiding old cache reuse. No hidden geometry is sent to viewer clients.
-
-`door_arrow_hit.js` samples the decoded PNG alpha at the displayed work pixel. PanZoom's existing image-coordinate tap dispatch handles transforms and gesture suppression. The admin handler sends a click-coordinate request only for a left-click/tap on a visible arrow; other taps retain normal mode behavior. It guards against busy/stale overlays and builds a hit map only after image decode/generation validation. The image pixel center is converted using `work_scale`, including rounded work dimensions. Hit errors refresh state without a normal-click fallback.
-
-The server independently validates map incarnation, walls/fog versions and actual arrow pixels inside `BEGIN IMMEDIATE`. It resolves the destination from current topology, not browser-supplied target coordinates, then appends one reveal and updates the existing active checkpoint. Validation and mutation are serialized, so duplicate stale requests cannot append duplicate reveals. The original management/CSRF boundary and read-only viewer permissions remain intact.
-
+The `MapSpec.arrow_audience` discriminator separates admin and viewer cache
+identity. Viewer composition excludes undiscovered secrets and Exit-only hints;
+locked/unlocked hints use ordinary appearance. The viewer API still contains no
+wall graph, hidden routing coordinates or mutation endpoint.
 
 ## Locked and unlocked doors
 
-Migration 7 is deliberately reserved as a no-op because the rolled-back viewer-controls patch may already have recorded schema 7 in a user's database. Migration 8 adds `maps.locked_door_arrow_color` (default `#ff9f43`) and `door_runtime_states(wall_id PRIMARY KEY REFERENCES walls ON DELETE CASCADE, kind)` constrained to the two managed types. A schema-6 database applies the no-op then migration 8; an old viewer schema-7 database skips the reserved slot and still applies migration 8. No Center/Fit code, flags or new viewer columns are introduced by this patch.
+Migration 8 and its existing runtime door table remain intact. Migration 10 adds
+`walls.passage` JSON and `passage_runtime_states(wall_id, side, kind)` with a
+cascading wall foreign key. Side -1 stores shared secret-door state; sides 0/1
+store independent portal Entry overrides. Authored secrets use `kind=secret` and
+an optional `after` property; authored portal elements use `kind=portal` with pair,
+end and two side definitions. Exact pair/route validation precedes replacement.
 
-Authored state remains `walls.kind`. Repository reads expose effective override kinds unless `designed=True`; wall-editor/export reads request designed state. WallSegment's keyword-only, comparison-excluded ID and designed_kind metadata preserve six-field constructors/serialization. Row replacement/deletion cascades overrides. Boundary filtering uses designed_kind so toggling lock state never merges areas or exposes pixels merely because the Locked/Unlocked boundary-enable preferences differ.
+Repository `designed=True` reads omit runtime overrides for authoring/export.
+Effective reads merge temporary kinds and retain designed_kind for boundary
+filtering. Runtime changes bump wall/fog versions without changing topology or
+fog history. Reset clears both runtime tables; fog hide_all triggers cover toolbar
+Reset and explicit reset helpers cover map activation. Row replacement cascades
+state deletion. Normal reveals use existing fog history/checkpoint/notifications.
 
-Shared DoorArrow geometry now carries wall ID/kind. Locked arrows use the locked color; other visible door arrows use the regular color. The same overlay is composited for viewers. `hit_at` resolves the actual raster arrow; the legacy `target_at` rejects locked arrows. Map identity includes the new color/algorithm revision to avoid old render reuse. Admin-only geometry metadata supports gestures; no viewer endpoint or viewer script is changed.
-
-The new storage-aware `door_actions.perform` validates current targets and chooses none/unlock/lock/reveal/hide. The authorized endpoint owns a write transaction spanning stamp validation, action and payload. Lock changes update only runtime state plus versions; fog operations/checkpoints are unchanged. Ordinary unlocked reveals use normal fog history and notification/checkpoint paths.
-
-A 400-ms managed-door gesture queue cancels its pending single on a matching double; the single can never reveal before that double locks. State changes, mutations, pan/zoom/blur cancel pending work. Existing regular-door behavior and viewer read-only permissions remain. Reset's hide_all insertion trigger clears runtime overrides and advances wall version when needed. Activation reset explicitly clears overrides too. Fog Undo does not undo runtime lock/reset changes.
-
+`door_actions.perform` requires a current incarnation/version stamp and actual
+raster hit. Double-click state changes require an arrow. Entry side IDs are checked
+against server-resolved geometry, so the browser cannot choose another Entry.
+The legacy arrow-reveal endpoint rejects locked and undiscovered-secret arrows.
+Already revealed destinations are no-ops. Portal metadata is authored-only in
+UVTT; runtime states never enter reusable sources.
 
 ## Independent arrow visibility
 
@@ -212,3 +223,167 @@ The viewer state handler reads map/fog inputs in one database snapshot and adds 
 Without new visible members, existing focus validation continues. This handles hidden-area additions inside unchanged overview bounds, hide/reveal exchanges with equal area counts, repeated reveals, hide-only updates, Reveal all and Undo. Actual topology edits can change component fingerprints and conservatively reset focus. Stable lock/unlock does not alter topology. New explicit remote/local camera commands issued after a reveal can focus again; commands/lookups bound to older map versions cannot restore old focus.
 
 No schema migration, new dependency/configuration, extra camera preference or Center/Fit control is introduced. Admin gestures, remote zoom delivery, arrow behavior and viewer read-only permissions are unchanged. Fingerprints describe displayed snapshots; transient reveal/hide states coalesced before display are not replayed as camera events.
+
+## Passage UI and interchange
+
+`static/js/portal_editor.js` provides a separate modal, using atomic batch draft
+changes in admin_wall_editor.js. Existing coordinate edits preserve metadata;
+paired elements cannot be independently removed/retyped. Side labels correspond
+to the directed segment normal. Both editor and fog overlays use per-side strokes
+for portal type colors. `WallSegment` adds comparison-excluded keyword-only
+passage/runtime dictionaries; positional six-field constructors remain valid.
+Rows have an optional seventh authored-config object. UVTT extension v2 is emitted
+when passage metadata is present; v1 ordinary sets remain readable/emittable.
+Core fallback exports portals as opaque wall segments, not falsely linked doors.
+The existing geometry checksum protects core/extension coordinate consistency.
+
+## Portal presentation tools
+
+services/portal_presentation.py joins already generated admin arrow polygons to
+their authored opposite-element Exit references. It emits admin-only route IDs,
+side/section/compass labels, effective Entry state and existing endpoint polygons.
+It neither renders new server hints nor changes cache identity, fog topology,
+hit resolution, runtime state or viewer payloads. Disabled/fogged sources have no
+arrow object and hence no route item. Actual Exit geometry is required; shared
+and Both endpoints are matched by wall ID and side.
+
+static/js/floating_dialog.js moves native dialogs with captured pointer events or
+keyboard arrows and clamps their positions on resize. portal_overview.js derives
+a read-only grid from authored rows and optional popup links, using safe textContent
+cells. portal_editor.js supplies pending versus current-draft snapshots.
+
+portal_cycle.js separates a testable clock-driven Cycle from DOM rendering. The
+admin editor holds it inactive until the matching raster arrow image has decoded;
+new versions clear old highlights. The SVG overlay shares work coordinates and is
+masked by the exact admin arrow alpha, with pointer-events:none. Viewport filtering,
+busy/visibility changes, pause and page lifecycle events stop/restart the single
+owned timer. Dwell is 1–15 s (default 5), pulse period one second. Reduced motion
+uses steady polygons. Preferences are localStorage scoped by map, with validated
+fallback defaults and graceful failure if storage is blocked. No schema migration
+or new viewer capability is introduced.
+
+
+## Viewer arrow category filtering
+
+Schema migration 11 adds `maps.viewer_portal_arrows_enabled` and
+`maps.viewer_secret_arrows_enabled` as checked boolean integers, default zero.
+MapSpec loads both with backward-compatible defaults and includes them in cache identity.
+The viewer compositor retains the main viewer flag as the primary visibility switch.
+When that switch is off, door_arrows.arrows permits generation for category exceptions,
+then filters entries by portal/secret-origin union. Current-secret checks and admin-only
+exit-hint restrictions precede filtering. Admin rendering and validated hit testing remain
+controlled only by the admin switch. API updates preserve omitted fields, invalidate via
+fog-version changes, and notify connected viewers through the appearance event.
+
+
+## Cross-map endpoints and atomic travel (schema 12)
+
+`services/map_transitions.py` owns endpoint validation, authored/runtime state,
+arrival preflight, travel and viewer-marker drawing. Endpoints have stable UUID-text
+IDs and a map foreign key; their optional outgoing destination references another
+endpoint. The service rejects same-map/cross-campaign destinations and coordinates
+outside the image. SQL triggers additionally reject cross-campaign links.
+
+`map_transitions` stores authored name/label/type/coordinates/visibility/availability,
+arrival policy, private notes, runtime overrides, destination, link_defined and
+revision. NULL runtime fields inherit authored values. Deleting a destination sets
+its reference NULL while link_defined retains the broken-link distinction. Foreign
+keys cascade endpoint deletion with map deletion. Triggers bump map fog versions
+on endpoint insert/update/delete and invalidate incoming endpoint revisions on delete.
+Two checked map booleans persist viewer marker/label settings, both default on.
+
+Admin routes are included in the existing `/api` router only, reuse campaign/map
+management checks and CSRF dependencies, and serialize writes with BEGIN IMMEDIATE.
+Travel validates authorization before looking up replay records. Preflight returns
+endpoint revisions and destination [cache_token,walls_version,fog_version]; travel
+recomputes these in its write transaction. It checks active source and explicit DM
+approval/warning acceptance before writing. It checkpoints source fog, optionally
+adds one destination reveal, bumps destination fog version, checkpoints destination,
+sets the shared active map and records the result in one transaction. It does not
+call restore/reset activation: that could overwrite the destination's current fog.
+Viewers are notified after commit using the existing active-map refresh event.
+
+`map_transition_travel` has a composite (campaign,user,request_id) primary key and
+stores canonical request/result JSON. An identical retry returns the stored result;
+a mismatched payload for a reused ID is rejected. Records live until their campaign
+or user is deleted; there is no automatic pruning. A replay returns the original
+result, not a new navigation instruction applied to the current campaign state.
+
+`web/access.fog_inputs` attaches only (x,y,type,player_label) tuples for discovered
+endpoints to MapSpec. Its identity includes markers and marker/label flags, avoiding
+stale viewer/preview images. The server compositor checks the endpoint's open-region
+label against revealed labels, draws a letter badge and optional label, then clips
+all marker pixels to the revealed mask. Private endpoint configuration is not added
+to the viewer state API. Raw maps/walls remain admin-only. The existing viewer image
+preload/generation guard handles swaps; no new viewer navigation or raw-image path
+is introduced. The exact player-image preview includes the same markers.
+
+`map_transitions.js` mounts the editor panel and dialogs; original fog gestures defer
+to endpoint selection/placement first. Both overlays use original image coordinates.
+The endpoint list refreshes on focus/15-second polling when no dialog or placement is
+active. The campaign overview is read-only except for links back to map editors.
+
+
+### Passage footer, destination activation and fog-editor accordion
+
+The endpoint dialog has a flex-column form with one overflow body and one
+non-scrolling actions footer. Closed dialogs retain native display semantics.
+The sidebar's peer details share a name for native exclusive opening, with a
+small toggle-listener fallback. Legend and nested Alignment are outside the group;
+the legend is never programmatically forced open after manual closure.
+
+Inspect destination refreshes and validates the saved source revision/link and
+opens an admin-only destination tab. It never calls reveal-choice, active-map, fog,
+runtime or travel APIs. Popup-blocked fallback asks before discarding pending edits
+and navigates only the admin tab. Existing optional display-options/prompt fields
+remain compatible but inspection no longer consumes them.
+
+### Independent passage save scopes
+
+The client stores separate canonical baselines for configuration and session
+selections, ignoring the endpoint revision when comparing configuration dirtiness.
+Configuration saves return the additive saved_endpoint_id in the existing listing
+response, identifying new records without guessing from concurrent additions.
+After acknowledgement, the client updates current identity/revision and only the
+saved group's fields/baseline; the opposite group's draft/baseline stays intact.
+Configuration uses server-normalized values and clears its one-shot return-link
+selection. Runtime updates do not repopulate authored fields. Controls are disabled
+during writes and re-enabled with current saved-record action availability.
+
+Both saves stay open. Input/change events update independent live status indicators.
+Close/Escape and navigation guard pending edits, while Travel warns that it uses
+saved values. Successful writes are acknowledged before a subsequent map refresh;
+a refresh error does not masquerade as an uncommitted write. Service authorization,
+CSRF, serialized writes and stale-revision validation are unchanged.
+
+
+### Portal Close and travel-return checkpoints
+
+Portal configuration records a canonical snapshot of its local rows and sorted
+route selections after opening and each successful Apply. Close/Escape compares
+against that checkpoint, asking only when unapplied changes exist. The duplicate
+Cancel handler/button is removed. Reset pairing confirms the affected sections
+before changing popup state; no server mutation is added.
+
+Travel confirmation stores source form scroll/focus without calling open(item) or
+repopulating fields on return. Back/Escape restores the same DOM, dirty baselines
+and saved revision, clears the cancelled preflight and uses a fresh preflight on
+the next attempt. The listing used for travel preparation is held separately from
+the source form's current saved record so previewing/cancelling cannot silently
+rebase stale edits. In-flight request cancellation is blocked; server travel
+transactions and idempotency are unchanged. Reset labels describe existing backend
+effects rather than adding new reset behavior.
+
+## Sidebar help presentation
+
+`templates/partials/_admin_sidebar_help.html` contains the fog editor’s help copy
+and native details/summary disclosures. `web_html/admin/map_editor.html` includes
+it near the map selector. No help disclosure has an `open` or `name` attribute,
+so all start closed and remain outside the control-panel accordion managed by
+`sidebar_sections.js`. The five source-library help subsections nest inside the
+Saved wall sources help topic. CSS is scoped to `#editor-help`.
+
+The template hides the passage control wrapper for `siblings|length <= 1`, while
+retaining DOM targets required by existing map-transition event bindings. The
+passage help topic is conditionally omitted for single-map campaigns. No backend
+behavior, schema or API changes are required.

@@ -85,7 +85,7 @@ imports remain available and are not automatically saved.
 Schema migration 2 adds source uploads to the existing application database.
 Back up the stopped application's data directory before upgrading. No new
 runtime dependencies or configuration keys are required. See
-[wall import](docs/foundry-import.md) and [patch notes](Patch/wall-source-library.md).
+[wall import](docs/foundry-import.md) and [deployment](docs/deployment.md).
 
 ## Showing maps: reveal choice and cache isolation
 
@@ -93,7 +93,7 @@ Show controls check whether effective saved reveals exist. When they do, choose
 Restore / Reset / Cancel; otherwise the target is shown with reset reveals. Saved checkpoints belong to one map instance;
 deleting and importing a map starts a new instance, even when SQLite reuses
 its numeric ID. See [the usage guide](docs/usage.md#choosing-reveals-when-showing-a-map)
-and [the patch notes](Patch/fog-display-state.md).
+and [deployment](docs/deployment.md).
 
 ## Batch campaign imports and wall assignment
 
@@ -125,22 +125,26 @@ including the canonical map image. Original sources remain immutable.
 
 See [the wall editor guide](docs/wall-editor.md), [usage](docs/usage.md#separate-wall-editor-and-uvtt-saving),
 [API](docs/api.md#dedicated-wall-editor-and-uvtt-export-admin-only) and
-[patch notes](Patch/wall-editor-uvtt.md). No new migration, runtime dependency
+[deployment](docs/deployment.md). No new migration, runtime dependency
 or configuration key is introduced. Blank players before saving changed boundaries:
 existing fog operations are replayed and can reveal different areas.
 
 
 ## Door arrows and click-to-reveal
 
-Revealed rooms show arrows toward ordinary blocking doors leading to hidden rooms, on both admin and viewer displays. The fog controls provide independent Show door arrows (admin) and Show door arrows (viewer) toggles, saved per map. New maps default both on. Existing regular and locked arrow color preferences are preserved when either display is hidden.
-
-In the admin fog editor, left-click or tap a visible arrow to reveal the area behind its door, even in Hide mode. The reveal is a normal undoable fog action and updates connected viewers. The player viewer remains read-only. Secret doors do not produce hints. See `docs/usage.md` and `Patch/door-arrows.md`.
-
+Admin single-click on a usable passage arrow reveals its destination. Ordinary
+doors reveal the adjacent area; portals reveal a configured remote Exit on the
+same map. Viewer arrows remain display-only. Independent admin/viewer visibility
+settings are retained. Secret passages are hidden from viewers until discovered.
+See `docs/Passages.md` for the current contract.
 
 ## Locked and unlocked doors
 
-The wall editor supports **Locked Door** (dashed orange) and **Unlocked Door** (solid orange). Locked-door arrows default to orange with a separate per-map color picker; unlocked-door arrows use the regular door-arrow color. On the admin screen a locked arrow ignores a single click and unlocks on double-click without revealing fog. An unlocked arrow reveals normally; double-clicking an unlocked door segment or arrow locks it without revealing. Reset restores each door's authored state. Viewer controls remain read-only. This patch does not include the rolled-back Center/Fit toggles. See `docs/usage.md` and `Patch/locked-doors.md`.
-
+Author initial locked/unlocked states in the wall editor. Only admin arrow
+double-click toggles locks; segment double-click does not. Secret doors and
+individual secret portal Entries have authored post-discovery types. Their admin
+arrow double-click discovers without revealing. Runtime changes persist until
+Reset or wall replacement. Secret-door and portal arrows persist after use.
 
 ## Independent arrow visibility
 
@@ -149,14 +153,116 @@ Show door arrows (admin) controls the DM overlay/click targets; Show door arrows
 
 ## Viewer double-click room zoom
 
-In the player viewer, double-click a revealed room to fit and center that room. Double-click it again while it is already fitted and centered to return to the overview of all revealed areas. A double-click on another room focuses that room instead. Hidden areas do nothing. The Fit button/F shortcut always returns to the revealed-area overview. This is local read-only camera navigation: it never reveals fog or changes doors. See `docs/usage.md` and `Patch/viewer-room-zoom.md`.
+In the player viewer, double-click a revealed room to fit and center that room. Double-click it again while it is already fitted and centered to return to the overview of all revealed areas. A double-click on another room focuses that room instead. Hidden areas do nothing. The Fit button/F shortcut always returns to the revealed-area overview. This is local read-only camera navigation: it never reveals fog or changes doors. See [usage](docs/usage.md) and [testing](docs/testing.md).
 
 
 ## Admin-controlled viewer zoom
 
-Double-click a revealed area in the admin fog editor to send the existing room-focus/overview toggle to connected viewer screens, without moving the admin camera. Ordinary area single-clicks wait 400 ms so the first click cannot reveal/hide fog before a double-click is recognized. Door and arrow gestures keep priority. Double-clicking directly in the viewer remains unchanged. The map must already be shown to players; hidden areas do not send commands. See `docs/usage.md` and `Patch/admin-viewer-zoom.md`.
+Double-click a revealed area in the admin fog editor to send the existing room-focus/overview toggle to connected viewer screens, without moving the admin camera. Ordinary area single-clicks wait 400 ms so the first click cannot reveal/hide fog before a double-click is recognized. Door and arrow gestures keep priority. Double-clicking directly in the viewer remains unchanged. The map must already be shown to players; hidden areas do not send commands. See [usage](docs/usage.md) and [testing](docs/testing.md).
 
 
 ## New reveals return focused viewers to overview
 
 Whenever an additional revealed area appears, viewers focused on a specific room automatically leave that focus and fit/center all currently visible areas. This applies to focus chosen locally or from an admin double-click. Detection uses revealed-area membership, not just image versions, counts or the overall rectangle, so arrow/color/lock-only changes and repeated reveals of an already visible room do not unnecessarily clear focus. No database migration or new controls are added.
+
+## Same-map portals
+
+Draw Portal elements, then use Portal configuration to select one section and
+edit its two compass-designated sides (map-top is North). Entry/Both sides select
+a destination Portal section and compass side. Exit, Unconfigured and None sides
+are selectable; Unconfigured/None becomes Exit in the popup, committed on Apply.
+Both remains usable without losing its Entry role. Shared exits are supported;
+every pair still contains exactly two sections. Close/Escape confirm discard of unapplied popup edits;
+Apply is one undoable draft transaction. Complete all sections before Save/export.
+See [passages](docs/Passages.md) and [wall editing](docs/wall-editor.md).
+
+## Portal editor overview and pair highlighting
+
+The wall editor's portal popup is movable: drag its title bar, use arrow keys on
+the focused title bar (Shift moves farther), or choose Center. A lighter modal
+backdrop keeps the map visible without allowing accidental background edits.
+Portal overview opens a read-only grid of compass sides, roles, counterpart
+connections, authored initial states and secret outcomes. Inside the popup it
+includes pending edits; it never applies or saves them.
+
+On the admin fog page, enabled visible Entry→Exit routes are highlighted in turn,
+5 seconds per route by default. The 1–15 second slider changes dwell time; uncheck
+Cycle visible Entry/Exit pairs to pause. Both arrows must be in the viewport and
+at least two routes must qualify. Preferences are local to this browser/map. The
+gold pulse is admin-only; arrow clicking, viewer images and fog state do not change.
+See [deployment](docs/deployment.md) and [testing](docs/testing.md) for installation and validation guidance.
+
+## Portal overlay readability
+
+Wall-editor section/compass labels have semi-transparent dark backing badges with
+white text and a light border. Admin route highlights now alternate full-opacity
+yellow/black-outline and blue/white-outline phases, making the selected pair more
+distinct from the artwork. Reduced-motion remains steady; viewer images, route
+selection, hit targets and data are unchanged. See [wall editing](docs/wall-editor.md) and [map controls](docs/map-controls.md).
+
+
+### Viewer arrow exceptions
+
+Disable Show door arrows (viewer) to expose independent, indented portal and discovered-secret arrow options. Still-secret entries remain hidden. See [usage](docs/usage.md) and [deployment](docs/deployment.md) for behavior and installation.
+
+
+### Cross-map passages
+
+Connect named stairway, ladder, hole/drop, portal, climb and custom endpoints across
+maps in one campaign. Place/edit them under Map passages in the admin fog editor;
+travel is a separate DM confirmation, with preserved exploration, optional arrival
+area reveal and non-secret fog-clipped player markers. The campaign page includes
+a connection overview. See [usage](docs/usage.md), [deployment](docs/deployment.md)
+and [testing](docs/testing.md). Requires
+automatic schema migration 12; back up the database before installation.
+
+
+### Passage modal and sidebar workflow
+
+The Map passage modal keeps its main actions visible in a bottom footer while the
+form scrolls. Inspect destination is admin-only, with no viewer/fog mutation or
+Restore/Reset prompt. Save configuration and Update session state save separate
+groups, keep the modal open and preserve each other's pending edits. Close/Escape
+warn before discarding unsaved changes; Travel still uses saved values.
+Map passages is above Walls in the fog-editor sidebar. Peer sections start closed
+and open exclusively; Wall legend and types starts open and remains independently
+manually closable. See [usage](docs/usage.md) and [testing](docs/testing.md).
+
+## Collapsible map-editor help
+
+The left sidebar’s `? Help` control contains eight independent help topics:
+Players; Fog and navigation; Door arrows; Wall alignment; Wall types; Map
+passages; Saved wall sources; and Replace map image. Help and every topic start
+collapsed on each page load. Expand a heading with a pointer or Tab followed by
+Enter/Space. Multiple topics can remain open, independently of the editor’s
+control-panel accordion. Expansion state is not persisted across reloads.
+
+Saved wall sources contains five further collapsed subsections: Sources and
+wall sets; Save and apply walls; What applying changes; Reuse, refresh and
+delete; Supported files. Closing a parent hides its children without resetting
+their open state until the page is reloaded.
+
+For a campaign with one map, Map passages and its help topic are hidden; the
+other seven help topics remain available. With two or more maps, all eight are
+shown. Reload the editor after changing the campaign’s map count. This changes
+presentation only, not saved endpoints or passage APIs.
+
+Static sidebar instructions live in Help. Live errors, warnings, counts and
+statuses stay beside their controls; action-specific modal guidance is unchanged.
+
+## Help background styling
+
+Help uses lighter blue-grey surfaces than the regular sidebar so instructions
+are visually distinct from operational controls. The outer `? Help` container is
+`#263143`, main topic cards are `#303e53`, and nested Saved wall sources cards
+are `#3a4a61`. Hover and keyboard focus use `#435570`; keyboard focus also keeps
+an accent outline. The regular sidebar remains `var(--bg-2)` (`#1a202c` in the
+default theme). Help text retains `var(--text)`.
+
+These styles apply only inside `#editor-help`. They affect both collapsed
+headings and expanded content without changing disclosure behavior: all help
+topics/subtopics still start closed and open independently. Regular feature
+panels, dialogs, map and viewer are unchanged.
+
+After deploying this CSS-only follow-up, hard-refresh the admin page to bypass
+cached `admin.css`. No template, JavaScript or database changes are required.
