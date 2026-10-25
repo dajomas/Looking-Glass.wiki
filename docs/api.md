@@ -427,3 +427,84 @@ saved revision/baselines: cancelling cannot silently acknowledge another tab's
 configuration changes. A later save still undergoes the existing stale-write check.
 Travel and active-map request schemas, action values (restore/reset/cancel) and
 backend effects are unchanged; only user-facing labels and return behavior change.
+
+## Admin room notes API
+
+All routes require campaign management permission and exist only on the admin
+app. POST requests require the existing X-CSRF-Token header.
+
+- `POST /api/maps/{map_id}/room-at`: `{x,y}` in image coordinates. Read-only
+  lookup returning `ok,area_key,revealed,name,markdown,html,revision`.
+  Wall pixels and out-of-map coordinates return 400. An unnamed room has revision 0.
+- `POST /api/maps/{map_id}/room-notes`: `{x,y,area_key,name,markdown,revision}`.
+  Saves or renames the room and returns the same shape. `name` is trimmed and
+  may be empty (max 200); Markdown max 100000. Revision is 0 for creation.
+  Geometry/revision mismatches return 400 without overwriting data. SQLite's
+  immediate transaction serializes validation and save. Saving does not mutate fog.
+- `GET /api/maps/{map_id}/room-notes`: `{ok,rooms:[{area_key,name,x,y,active,revealed}]}`.
+  Includes inactive, preserved records after geometry changes. No viewer route exists.
+
+Normal point reveal/hide requests now return `changed:false` when the requested
+state already holds; these requests do not add history, bump fog_version,
+checkpoint display state or notify viewers. Existing response fields are retained.
+This optimization does not change the managed-door gesture endpoints.
+
+## Imported room-note library (admin only)
+
+- `GET /api/maps/{map_id}/room-note-library` returns
+  `{ok,entries:[{id,name,markdown}]}` in name/ID order.
+- `POST /api/maps/{map_id}/room-note-library/import` accepts a multipart `file`
+  (UTF-8 Markdown; 1 MiB maximum). Returns `{ok,added,sections,heading_level,
+  ignored_preamble,entries}`. The entire input validates before the append transaction.
+  Unparseable/no-heading/oversize/invalid sections return 400; POST requires CSRF.
+
+Both require management permission on the map's campaign. Library entries are
+map-scoped and not exposed by the viewer app. Selecting an entry is client-side
+and creates a draft; assignment uses the existing room-notes save API with its
+geometry and revision validation. There is no implicit save, import overwrite,
+assignment lock or consumption of entries. Duplicate name/content pairs are ignored.
+
+### Clearing room metadata
+
+POST /api/maps/{map_id}/room-notes now accepts empty `name` and/or `markdown`.
+Both default to empty strings if omitted. Sending both empty clears the metadata
+while retaining the room_notes row and incrementing its revision, preventing
+stale clients from recreating cleared text using an old revision. Existing
+campaign-management, CSRF, geometry and revision checks still apply. There is no
+new delete route. The imported-note picker can fill replacement drafts for any
+room; it uses the same save route and never implicitly overwrites server data.
+
+## Imported-name availability
+
+Library list/import response entries now include `assigned: boolean` alongside
+id/name/markdown. All entries remain present in the API; the editor filters out
+assigned ones. The flag matches saved room_notes names in the same map using
+Python strip().casefold(), including the current room, manual assignments and
+preserved inactive geometry records. It does not inspect note content or reserve
+drafts. Clearing/renaming a saved name changes availability on the next fetch.
+No schema, route or permission changes; existing saves are not uniqueness-locked.
+
+## Room edit decoration and imported-entry deletion
+
+- POST /api/maps/{map_id}/room-edit-overlay: `{x,y,area_key}`. Requires map campaign
+  management permission and CSRF; returns `{ok,area_key,png}` where png is a base64
+  RGBA PNG at fog work resolution. It marks only that room's interior and validates
+  the geometry key. Outside/wall/stale-room selections return 400. Read-only with
+  respect to database/fog; this route exists only on the admin app.
+- DELETE /api/maps/{map_id}/room-note-library/{entry_id}: requires management and
+  CSRF. Under BEGIN IMMEDIATE, rechecks that the entry exists on this map and its
+  normalized name is not assigned before deleting. Missing/wrong-map/assigned
+  entries return 400 with no mutation. Success returns `{ok,entries}`. Saved map
+  room records and fog are never deleted. There is no library deletion undo.
+- Library list/import/delete entries now include `notes_match: boolean` as well
+  as assigned: true if any matching-name saved room has equal Markdown after CRLF
+  normalization. Assignment protection is name-based even when notes_match=false.
+
+## Named / unnamed area overview API
+
+GET /api/maps/{map_id}/room-name-overlay requires admin map-management access.
+It returns `{ok,png,named,unnamed}` with a base64 RGBA PNG at fog work resolution
+and named/unnamed current area counts. Response has Cache-Control: no-store.
+It is read-only and does not update versions, checkpoints, notes or fog operations.
+Only nonblank saved names with a valid current area_key/anchor make an area green;
+other open areas are red, walls transparent. No viewer route is registered.

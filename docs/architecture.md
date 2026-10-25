@@ -387,3 +387,170 @@ The template hides the passage control wrapper for `siblings|length <= 1`, while
 retaining DOM targets required by existing map-transition event bindings. The
 passage help topic is conditionally omitted for single-map campaigns. No backend
 behavior, schema or API changes are required.
+
+## Room-note persistence and rendering
+
+An appended SQLite migration creates room_notes with a cascading map foreign key,
+a geometry key, selection anchor, name, Markdown and optimistic revision. No
+existing migration is rewritten. The service hashes packed component membership
+plus image/work dimensions and scale, caching keys in AreaMap.region_signatures.
+This conservatively avoids assigning notes to the wrong room after relabeling.
+Inactive records survive geometry edits and are discoverable in the admin list API.
+
+Mistune renders escaped Markdown; Bleach applies an explicit HTML tag, attribute
+and URL-protocol allowlist. Images and active HTML are not allowed. Only sanitized
+server HTML is inserted into the preview; room names use textContent. The viewer
+payload and viewer app do not include note content.
+
+The standalone room_notes.js owns panel state, dirty protection and selection.
+The editor refreshes named-room visibility on applied fog/wall state changes,
+including managed-door reveals, undo and reveal-all. Explicit selection mode has
+priority over map actions; outside it, existing delayed singles/doubles and door
+hit-testing remain in place. Multiple newly revealed named rooms choose the first
+alphabetically. Notes save without fog invalidation; other admins see updated
+content when they reselect the room. There is no live collaborative note editor.
+
+### Exclusive room-note read/edit modes
+
+LGRoomNotes tracks editMode separately from the map's room-selection checkbox.
+Read and form containers use mutually exclusive hidden states (enforced in scoped
+CSS). Edit mode suppresses automatic room switching, including pristine drafts.
+Save disables editing controls until completion and blocks selection while pending;
+errors preserve the draft, successful saves and Cancel restore read mode.
+The toolbar inserts Markdown source with textarea selection APIs and updates dirty
+tracking. Clipboard paste prefers text/markdown over text/plain; rich HTML is never
+inserted into the preview. Clipboard-read completion is guarded against changed
+room, edit mode and draft state. Server rendering, sanitization, permissions,
+revision checks, endpoints and database schema are unchanged by this UI follow-up.
+
+## Imported room-note library
+
+An appended migration creates imported_room_notes, cascade-owned by a map, with
+name/Markdown, monotonic ID and SHA-256 content digest unique per map. Import
+parses and validates first, then appends in one immediate SQLite transaction;
+identical records are ignored, modified records append without altering prior
+assignments. Neither importing nor saving notes changes fog.
+
+room_note_import subclasses the existing Mistune block parser to record offsets
+of document-level ATX and Setext headings. It slices normalized source between
+headings at the globally smallest level, preserving lower headings and Markdown
+source. Nested/container/code headings do not delimit records. UTF-8 BOM and CRLF
+are accepted; invalid UTF-8, NULs and validation failures reject the complete file.
+Preamble is deliberately omitted. Cross-section reference definitions are not
+rewritten or copied. The library is loaded by the room UI on page initialization;
+imports refresh it in-session. A generation counter prevents stale library loads
+from replacing a newer import response. Picker assignment fills an unsaved draft
+for every selected room, including rooms with existing metadata. Existing sanitization and
+optimistic-save checks apply; library choices do not bypass those checks.
+
+### Optional room names and reversible draft controls
+
+An appended migration rebuilds room_notes with a relaxed name-length constraint
+(0–200), copying geometry anchors, Markdown and revision unchanged. No imported
+library rows are modified. Clearing saves empty strings in the existing row and
+increments revision rather than deleting/recreating it; this preserves optimistic
+concurrency against old clients. Payloads still use “Unnamed room” as a UI-only
+placeholder for an empty name. Notes-only metadata is supported.
+
+Clear name and notes changes the draft, not the server, and Cancel restores saved
+content. Imported choices are allowed for all selected rooms in edit mode.
+The upload section uses a native details/summary initialized closed on load and
+an explicit closed-details CSS rule to defeat author .stack display rules.
+
+## One-shot room-import action and actual draft comparison
+
+keep_select_values.js used to persist room-import-select and restore it after a
+MutationObserver saw the options being rebuilt. Restoration dispatched a synthetic
+change event, which invoked the import handler again. Rendering edit mode rebuilt
+the options again, creating a feedback loop; Cancel resetting the value could also
+be replayed on later observed mutations. Automatic imports could dirty an otherwise
+untouched room. The old sticky dirty flag additionally stayed true after undo.
+
+room-import-select is now excluded from both capture persistence and restoration,
+including previously stored values. The handler consumes the selected value before
+rendering/confirm, ignores reentrant invocations, and treats identical draft content
+as a no-op. Dirty state is derived from the active edit fields versus saved room
+values and recomputed at destructive-action/navigation checks. Name trimming and
+newline normalization match editor/server behavior; Markdown whitespace remains
+significant. show() resets clean state. The shared restoration policy for ordinary
+selects is unchanged. No API, database or fog changes are involved.
+
+### Imported notes picker inside the editor
+
+room-import-choice is now a child of room-form, before the name field. Its
+visibility follows editMode rather than read mode, and the action handler refuses
+imports outside editing. Form save enable/disable handling now includes select
+controls. Selection stays a one-shot, non-restored action; genuine draft-difference
+confirmation, reentrancy guards and Cancel semantics are unchanged.
+
+## Automatic editor entry for unnamed rooms
+
+After room-at lookup passes existing selection generation/dirty checks, select()
+shows the saved room, then enters editing only when the selection is explicit,
+the selection-mode checkbox is currently checked, and the returned room name is
+blank after trimming. Notes content is not part of this condition. No saved data
+is altered, no dirty flag is set, and no additional HTTP request is made. Name
+focus is only applied if the panel body is expanded. The generic show() function
+is unchanged so Save, Cancel and background updates cannot accidentally auto-edit.
+
+## Imported names already assigned to rooms
+
+room_note_import.list_entries adds assigned flags from all persisted room_notes
+names in the same map (trimmed and casefolded). This recognizes assignments made
+before the patch and manual matching names without introducing import-ID bindings
+or a migration. All same-name import variants share availability. Preserved
+inactive geometry records remain conservative reservations.
+
+The editor filters flags for both rendering and action lookup. It refreshes the
+library when entering edit mode, after successful saves and on import; the existing
+load generation guard discards stale responses. A final render after re-enabling
+save controls restores correct no-options/disabled state. Selection is still a
+one-shot draft action excluded from dropdown remembering. This is not a uniqueness
+constraint: simultaneous/manual duplicate saves remain possible as before.
+
+## Admin-only room editing overlay
+
+room_edit_marker.js requests a separate room-edit-overlay image using the selected
+anchor and geometry key, then places it over the stage's real fog canvas. A solid
+amber edge and translucent interior distinguish editing without writing fog_ops,
+changing versions/checkpoints, modifying masks, or notifying players. A viewport
+status label provides an explicit editing indication. Exiting edit mode clears
+both immediately; request generations prevent late responses from restoring a
+cancelled marker. Map geometry changes invalidate/refetch with the original key;
+changed room shape is rejected rather than highlighting the wrong area. No edit
+state is shared with other admins or viewers, and this is not a room-edit lock.
+
+## Imported-note manager and guarded deletion
+
+room_library_manager.js provides a native dialog, all-entry list, expanded Markdown
+source details, assignment badges, Refresh and confirmed delete actions. Content
+is placed via textContent, never unsanitized innerHTML. It uses the existing library
+GET and a new DELETE route. Successful deletion replaces the owner's cached
+library and rebuilds the assignment picker; errors refresh status without removing
+protected entries. Request generations ignore results from closed dialogs.
+
+The deletion service requires a caller-held IMMEDIATE transaction. The route holds
+it across map permission, same-map entry lookup, current name-based assignment
+validation and deletion, serializing against room-note saves. No schema change.
+notes_match distinguishes exact source-note matches from assigned names with
+modified notes; assignment protection still applies to both. Drafts do not reserve
+entries. Simultaneous manual room assignment after deletion is still possible
+because room notes are copied text rather than import-ID foreign keys.
+
+## Room name coverage overlay
+
+room_name_overlay.js owns a one-button name coverage overlay. It listens to the
+selection-mode checkbox, shows its button only when checked, and clears/reset state
+when unchecked. Template inserts it directly below the checkbox; those controls
+remain accessible while editing. A separate stage image (z-index 2) paints green
+and red below the amber room-edit marker (z-index 3), with a viewport text legend.
+No map state is changed and pointer events pass through.
+
+The GET service labels each current connected area using saved nonblank names
+whose anchor resolves to the same geometry fingerprint. It builds a label palette
+and renders one PNG, rather than hashing every unnamed area. Wall pixels are
+transparent; empty/whitespace names and detached geometry records do not produce
+false green regions. The client invalidates stale responses on hide, geometry
+change and refresh. Successful note saves refresh enabled coverage; draft edits,
+Cancel and import management do not change classification. Other sessions' note
+changes are picked up by explicitly hiding/showing; no new polling loop is added.

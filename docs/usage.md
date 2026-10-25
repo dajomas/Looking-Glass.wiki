@@ -596,3 +596,263 @@ Foundry LevelDB directories cannot be uploaded directly; export the scene as JSO
 Use Replace map image to replace the artwork for the current map.
 Choose an image file, then select Upload.
 After uploading, check that the walls line up with the new image and inspect the player preview before continuing play.
+
+## Room names and Markdown notes
+
+1. Open a map in the admin editor and expand Room notes on the right.
+2. Enable “Select room (fog unchanged)”. Click inside any room, including
+   hidden rooms. Selection ignores door/transition actions while this mode is on.
+3. Click Edit room. Enter a room name (up to 200 characters) and Markdown (up to
+   100,000 characters), then Save room to return to read mode. Cancel discards
+   the draft and returns to the saved name and rendered notes.
+4. Disable selection mode. Reveal a room normally to show its notes. A repeated
+   reveal click on an already revealed room shows the notes without changing fog,
+   fog version, action history, or undo. Hide mode still hides revealed rooms.
+5. Use Room notes to collapse/expand the right panel. The browser remembers the
+   preference. Revealing rooms updates the content without overriding a deliberate
+   collapse. On narrow screens the panel stacks below the map.
+
+Headings, emphasis, lists, links, blockquotes, fenced code, tables and strikethrough
+are supported. Raw HTML is escaped and rendered output is sanitized; images are
+not rendered, preventing remote-image tracking. Notes remain DM-only.
+Unsaved edits prompt before selecting another room or leaving the page. Cancel
+restores the saved version. Concurrent saves are rejected by revision check.
+
+Room identity uses an exact fingerprint of its rasterized interior, not its
+transient component number. Unchanged interiors retain notes after unrelated wall
+changes. Changes to the room outline, calibration, image dimensions or work
+resolution may detach the old record. Detached notes remain in SQLite and appear
+as inactive in the admin list API; automatic reassignment and a recovery UI are
+not provided. Back up the database before changing geometry. Reset/undo affect
+fog only, not saved notes. When multiple named rooms are revealed together, the
+panel selects the first newly revealed named room alphabetically; click another
+revealed room in reveal mode to inspect its notes. Initial page load does not
+arbitrarily select one of the already revealed rooms.
+
+### Room notes: read mode, edit mode and formatting
+
+Rooms open in read mode: only the room name and rendered notes are displayed,
+with an Edit room button. Edit mode hides that read view and displays only the
+name/Markdown editing fields, formatting toolbar, and Save room/Cancel controls.
+The room selection checkbox remains accessible while editing; the room status message is hidden.
+Automatic room switching is paused while the editor is open, even before typing.
+Saving failure keeps the draft open; a successful save returns to read mode.
+
+The toolbar supports bold, italic, strikethrough, H2 headings, bullet/numbered
+lists, blockquotes, inline code, fenced code blocks, links and horizontal rules.
+Select text to format it; list/heading/quote buttons apply to the selected lines.
+Link inserts a Markdown link with an editable example URL. Formatting changes
+remain drafts until Save room. Existing notes need no data conversion.
+
+Paste Markdown using Ctrl+V or Command+V in the notes field. Clipboard
+text/markdown is preferred when available; otherwise text/plain is inserted.
+Markdown syntax is preserved verbatim, not escaped or converted to rich text.
+Paste Markdown also offers a clipboard-read button; if browser permissions or
+secure-context requirements prevent reading, use the normal keyboard paste.
+Copying from a rich-text web page uses its plain-text clipboard representation;
+HTML-to-Markdown conversion, image pasting and file import are not implemented.
+The 100,000-character limit also applies to toolbar insertion and pasting.
+
+
+## Importing room notes from Markdown
+
+Open Import room notes in the right-hand Room notes panel, choose a UTF-8 `.md`,
+`.markdown` or `.txt` file, and click Import notes. The importer uses the highest
+heading level actually present (the lowest number: H1 before H2). Each heading
+at that level becomes a room name. Everything after it, up to the next heading
+at the same level, becomes that room's Markdown note. The room-name heading
+itself is excluded; lower headings remain in the note. ATX (`#`) and Setext
+(underlined) headings are supported. Headings inside code, quotes or lists do not
+split rooms. Heading inline formatting is reduced to a plain name.
+
+Example:
+
+```markdown
+## Entrance Hall
+A cold breeze blows through the broken doors.
+
+### Features
+- Two cracked statues.
+
+## Burial Chamber
+Dust covers the stone coffins.
+```
+
+This creates Entrance Hall and Burial Chamber; Features stays in Entrance Hall's
+note. See docs/examples/room-notes.md for another complete file. A single `# Dungeon`
+document title above `## Room` headings creates ONE imported room named Dungeon;
+omit that title if the H2 headings should be individual rooms. Preamble text before
+the first room heading is ignored and reported. Reference-link definitions should
+be included in each section that needs them; definitions elsewhere are not copied.
+
+After importing, enable Select room (fog unchanged) and click any room.
+Click Edit room. Use imported room notes is available inside the editor whether or not the room already has a name or note.
+Choose a name from the dropdown; the name and note load together into an unsaved
+edit draft. Review or adjust them, then Save room to assign them. Cancel discards
+the selection. Selecting an imported entry replaces both fields in a draft, including for existing named rooms.
+
+Imports are stored per map, persist across restarts, and do not affect fog or
+existing rooms. Assigned names are hidden from subsequent dropdown choices until released. Reimporting identical
+name/content pairs does not duplicate them. Changed content appends a new entry
+rather than replacing a previous entry or assigned room. Same-name variants have
+an ID suffix in the dropdown. Unassigned imported records can be removed using List imported notes (see below).
+Reload the editor to see imports made by another admin session.
+
+Limits: 1 MiB per UTF-8 file, 500 room sections per import, 200 characters per
+room name, and 100,000 characters per note. Empty sections are allowed. Invalid
+files are rejected as a whole, without partially adding entries. Imported content
+is sanitized by the existing renderer after assignment, like manually entered notes.
+
+### Clearing and replacing room metadata
+
+Import room notes is a collapsible section, closed by default on each page load.
+Click its summary to expand it. It remains collapsible independently of the whole
+right panel. An explicit closed-details CSS rule keeps its form hidden even with
+generic form layout styles. Expanding it is not persisted between page loads.
+
+To remove metadata, click Edit room and Clear name and notes, then Save room.
+Clear changes the draft only; Cancel restores the previous saved content. You
+can also erase either field individually: names are optional, so notes-only rooms
+are supported. Both blank fields clear the room's displayed metadata, without
+changing fog, walls, imported entries or other rooms. Blank names display the
+placeholder “Unnamed room”. This clears the stored text, not an encrypted/secure
+wipe of historical database backups.
+
+The imported-note dropdown is offered for every selected room inside Edit room only.
+Choose a replacement to fill the current edit draft with the imported name and note.
+Save room applies it; Cancel restores the previous values. Replacement is still
+subject to revision and geometry checks. While editing, choose another imported entry directly from the dropdown; a different
+unsaved draft prompts before being replaced.
+
+## When imported-room replacement asks for confirmation
+
+“Replace unsaved room name and notes with the imported entry?” is only appropriate
+when there are unsaved name/note differences AND the chosen imported entry differs
+from that draft. It is not a warning about replacing already saved metadata:
+opening Edit room and selecting a replacement before changing any fields does not prompt. Save room
+still controls whether it is persisted; Cancel restores the saved content.
+
+The check compares actual field contents with the selected room's saved values.
+Editing and then undoing/reverting to the saved content is clean again. Room names
+are compared trimmed (matching server save behavior); Markdown preserves whitespace
+other than normalized newline encoding. Choosing an entry identical to the draft
+is a no-op and does not prompt. Clearing an already empty room stays clean.
+
+OK replaces the draft once. Cancel leaves it unchanged. Neither choice should
+redisplay the modal by itself. The imported-room dropdown always resets to its
+placeholder and is never automatically remembered/restored between refreshes or
+rooms. Other persistent dropdowns retain their existing behavior. Deploy the fix
+and refresh the page; old cached dropdown choices are ignored without requiring
+all browser storage to be cleared.
+
+### Imported notes picker location
+
+Select a room, then click Edit room. Use imported room notes appears at the top
+of the edit form, above Room name, and stays available while editing. It is hidden
+in read mode and when no room is selected. The separate Import room notes upload
+section remains outside the editor and starts collapsed as before.
+
+Selecting an entry updates the draft only. Save room persists it; Cancel restores
+the saved content. The dropdown prompts once only if a different unsaved draft
+would be discarded; choosing an identical entry is a no-op. The picker is disabled
+with the other form controls while a save is pending.
+
+## Automatically edit unnamed rooms
+
+Enable Select room (fog unchanged) and click an unnamed room. The Room notes
+editor opens directly, so you can enter a name or choose Use imported room notes
+without clicking Edit room first. An empty or whitespace-only name counts as
+unnamed; a room with notes but no name also qualifies, and its notes are preserved.
+
+The editor starts clean: merely opening it does not save anything, mark content
+as changed or modify fog. Save room persists edits; Cancel returns to the saved
+read view and does not immediately reopen the editor. A later explicit selection
+of that unnamed room opens editing again. Existing unsaved-change protection
+still applies when switching rooms.
+
+Named rooms, normal fog reveal clicks, background refreshes, and selections when
+the checkbox is unchecked do not auto-open editing. A deliberately collapsed
+right panel stays collapsed, although its internal state switches to editing;
+expand it to see the form. When expanded, the room-name field receives focus.
+
+## Hide already assigned imported names
+
+Use imported room notes now lists only names not already saved on a room in this
+map. This includes the room currently being edited: its saved name is omitted
+from the dropdown, while its current name and notes remain in the editing fields.
+Manual room names count too, even when their notes differ from the imported text.
+Name matching ignores case and surrounding whitespace. All imported variants with
+the same assigned name are hidden. Other maps have independent availability.
+
+Save room commits the assignment and refreshes availability. Merely selecting an
+entry, editing a draft, or cancelling does not reserve/release a name. Save a
+rename or clear the name to make the previous name available again, provided no
+other saved room still uses it. Clearing only the note does not release the name.
+The library remains intact. If every imported name is assigned, the dropdown is
+disabled and says “All imported room names are assigned”.
+
+Availability refreshes on opening the editor, after saving, and after import.
+Opening an editor again picks up another session's saved changes; this is dropdown
+filtering, not a database uniqueness lock against simultaneous manual assignments.
+Preserved room-note records detached by geometry edits also reserve their saved
+names until those records are renamed/cleared or otherwise managed in the database.
+
+## See which room is being edited
+
+Entering Room notes edit mode (manually or automatically for an unnamed room)
+marks the room interior with an amber tint and boundary on the admin map, plus
+an Editing room notes label. The mark follows map pan/zoom and appears even for
+hidden rooms. It is local to this admin page; viewers never receive it.
+
+Save success, Cancel, or changing to another room/read mode removes the highlight.
+Failed saves keep the editor and mark. It is a separate visual layer: underlying
+fog/reveal history never changes, so removing it restores the original map view
+without replaying or undoing any fog operation. Geometry changes invalidate the
+mark; if the selected room no longer matches, reselect it to get a new highlight.
+
+## List and delete imported notes
+
+Expand Import room notes and click List imported notes. A dialog shows every
+imported name and its Markdown source, including assigned entries hidden from the
+assignment dropdown. Notes sections start expanded and can be collapsed. Names
+have import IDs to distinguish variants. Refresh list reloads assignment status.
+
+Status is Unassigned, Assigned · name and notes match, or Assigned · saved notes
+differ from this import. Assignment follows the existing trimmed/case-insensitive
+room-name matching within this map, including manually entered names and preserved
+inactive geometry records. Notes-match means at least one matching-name saved room
+has the same Markdown (normalized CRLF); modified assigned notes remain protected.
+
+Only unassigned entries have Delete imported entry. Confirm to permanently remove
+that one library record. Deletion does not remove map rooms, room notes, walls or
+fog. The server rechecks assignment under a write transaction, so an entry assigned
+by another session since opening the dialog cannot be deleted. The list and picker
+refresh after deletion; errors are shown with refreshed status where possible.
+Unsaved drafts do not count as assignments. A deleted entry can be imported again.
+Close or Escape exits the dialog. The browser list shows note source as text rather
+than executing or rendering uploaded HTML. Back up SQLite before deleting records
+if you need recovery; there is no undo for library deletion.
+
+## Show named and unnamed areas
+
+With Select room (fog unchanged) checked, a Show named / unnamed areas button
+appears directly below it. Click to show a translucent green tint for areas with
+saved names and red for unnamed areas, plus a text legend/counts. Click again to
+hide the overlay. It starts off on page load. Unchecking Select room removes the
+colours and hides the button; rechecking reveals the button with the overlay off.
+The checkbox and its button remain accessible during note editing so the overview
+can be toggled while the amber edit marker remains on top.
+
+Classification uses saved names only: whitespace-only or missing names count as
+unnamed, even if notes exist. A saved name turns its current matching area green;
+saving a cleared name turns it red. Draft text does not change colours until saved.
+Colours cover both hidden and revealed areas, are local to the admin page, and do
+not alter fog, player images, undo history or metadata. Map pan/zoom moves the
+colours with the artwork. Wall pixels stay transparent.
+
+Areas follow the fog engine's connected-region boundaries, including exterior
+open regions if present. Counts are detected areas, not imported-note entries.
+A detached old room record whose saved geometry no longer matches does not name
+a different current area. The overlay reloads after successful room saves and
+geometry changes. To see another admin session's metadata changes, hide/show the
+overview again. Removing the overview leaves the original map/fog display intact.

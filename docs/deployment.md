@@ -691,3 +691,74 @@ passage/Escape retaining pending fields, and the clearer Show battle map labels.
 The destructive activation reset has the same existing effects; test it on a copy,
 not a live campaign. Rollback restores prior code/assets, not databases. Saved
 changes or resets performed during use are not undone by a UI rollback.
+
+## Upgrading for room notes
+
+Install the updated requirements (Mistune 3.x and Bleach 6.x are new dependencies)
+and restart the application; the existing startup migration path appends room_notes.
+Back up SQLite first. No new configuration is required. Refresh browser assets;
+the editor script URL was versioned for this patch. Container deployments must
+rebuild the image. Notes are part of the SQLite backup, not map image files.
+Reverting code leaves the additive table intact; do not downgrade by deleting
+schema_version entries. Test the patch against your installed dependencies before
+production; full HTTP integration tests were not executable in the patch environment.
+
+### Room editor toolbar follow-up
+
+The room read/edit toolbar patch is frontend-only relative to baseline 4d31231:
+no migration or dependency change. Deploy its changed files and refresh the page;
+admin CSS and room-note JS cache keys are updated. The optional Paste Markdown
+button uses the browser Clipboard API, which may require HTTPS/localhost and
+permission. Keyboard paste does not depend on that API and remains available.
+
+## Room-note import upgrade
+
+The incremental room-note-import patch targets source baseline 77e7284. Back up
+SQLite and restart after deployment so the additive imported_room_notes migration
+runs. No new dependencies or configuration are required (uses existing Mistune).
+The room-note JS cache version is updated. Libraries are backed up with SQLite;
+no uploaded raw files are stored. Restoring older code may leave the additive table
+intact; use a full pre-upgrade database backup for a complete schema rollback.
+
+## Room metadata controls follow-up
+
+Incremental patch for a5fa00c. Back up SQLite and restart to apply the appended
+migration relaxing the room name constraint. Existing note content, revisions
+and imported entries are retained. No new dependencies/configuration. CSS and
+room-note JS cache keys changed; refresh the admin page. Older code remains able
+to read rows but may refuse saves with blank names; use a pre-upgrade backup for
+a full rollback. Do not manually alter schema_version.
+
+## Replacement confirmation hotfix
+
+Incremental patch for baseline 40c79a8. Frontend-only: no database migration,
+configuration or dependency changes. Deploy changed files and refresh the editor.
+The template versions both keep_select_values.js and room_notes.js so stale assets
+are not reused. Previously stored imported-room choices are ignored; other saved
+browser settings need not be cleared. Rollback by restoring source from 40c79a8.
+
+## Imported-name availability follow-up
+
+Incremental patch targets 3703c06. Deploy the changed Python service, JavaScript
+and template; restart the server and refresh the editor. No migration, dependency
+or configuration change. Old saved room names are recognized immediately; there
+is no backfill. Template updates room_notes.js cache key. Restoring baseline code
+is sufficient for rollback; no library data is deleted by filtering.
+
+## Edit highlight and library manager follow-up
+
+Incremental patch targets 5f7dfb3. Deploy Python, template, CSS and new JS files,
+restart the server and refresh admin assets. No new dependencies, migrations or
+configuration. Notes overlays use a data:image/png base64 source; if an external
+reverse-proxy CSP restricts images, permit data: for this admin feature. Back up
+SQLite before using library deletion: it is a permanent record deletion with no
+application undo. Restore source from 5f7dfb3 for code rollback; restoring deleted
+entries requires a DB backup or reimport of their source Markdown.
+
+## Named / unnamed coverage follow-up
+
+Incremental patch targets e75d505. Deploy changed Python/template/CSS and the new
+JS file, restart backend and refresh the editor (asset versions updated). No
+migration, configuration or dependency changes. Like the edit marker, coverage
+uses data:image/png sources, so external admin CSP must allow data: images. Restore
+baseline code and refresh for rollback; no saved data is changed by this feature.

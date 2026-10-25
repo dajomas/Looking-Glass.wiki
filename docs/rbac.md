@@ -75,3 +75,25 @@ saved-state reasons beneath the control. It hides the checkbox when approval is 
 needed and clears it for every new preview. This is per-trip consent, not a saved
 permission/state change. Authorization, stale-input validation and large-arrival
 confirmation stay enforced. See [travel approval wording](travel-approval.md).
+
+## Room notes
+
+Room lookup/list/save uses map_for_manage and inherits campaign management
+permissions. Admins cannot access another administrator's campaign merely by
+knowing map/room identifiers. POST lookup and save require CSRF. Note HTML and
+Markdown are not exposed through viewer routes, images or websocket messages.
+
+## Imported room-note libraries
+
+Library listing and import require management access to the map's campaign. Import
+requires the existing CSRF protection and checks authorization before reading the
+upload and again before persistence. Viewer endpoints do not expose library notes.
+Libraries are scoped to a map, not shared globally or automatically across campaigns.
+
+## Edit overlays and imported-note deletion
+
+The edit-overlay POST and library-entry DELETE routes require CSRF and existing
+map/campaign management permissions. DELETE checks current assignment on the server
+under an immediate transaction; hiding a UI button is not the security boundary.
+Wrong-map entry IDs cannot be deleted. Viewer APIs and images do not contain edit
+markers or the imported-note manager. Existing admin read permissions apply to lists.

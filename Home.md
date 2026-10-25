@@ -266,3 +266,59 @@ panels, dialogs, map and viewer are unchanged.
 
 After deploying this CSS-only follow-up, hard-refresh the admin page to bypass
 cached `admin.css`. No template, JavaScript or database changes are required.
+
+## Named rooms and DM notes
+
+The admin map editor includes a collapsible right-hand Room notes panel. Select
+“Select room (fog unchanged)”, click an interior, then click Edit room to enter
+a name and Markdown. Save room or Cancel returns to the read-only display.
+A formatting toolbar and Markdown-source paste support are provided. Switch selection mode off for normal fog gestures. Revealing a room
+shows its notes; revealing it again selects the notes without adding a fog action.
+Notes are never sent to the viewer app. See docs/usage.md and Patch/room-notes.md.
+
+## Markdown room-note import
+
+Import room notes in the admin editor from a UTF-8 Markdown file (the import section starts collapsed). The highest
+heading level present defines room names; sections become Markdown notes. For any
+selected room, click Edit room, choose an imported entry in the dropdown, review the replacement
+draft and Save room. Libraries are persistent and map-specific; importing never changes fog or
+existing rooms. See docs/usage.md and docs/examples/room-notes.md.
+
+Room metadata can be removed with Edit room → Clear name and notes → Save room.
+Names and notes may also be cleared individually. Cancel restores the saved values.
+
+## Room import confirmation fix
+
+Imported-room selection is a one-shot action, excluded from remembered dropdown
+restoration. Selecting a replacement for saved content does not prompt. The
+replacement warning appears only when it would discard a different unsaved draft;
+OK applies once and Cancel preserves the draft. Undoing edits back to saved values
+clears the unsaved state. See Patch/room-confirmation.md for the cause and tests.
+
+## Automatic editing for unnamed room selection
+
+With Select room (fog unchanged) enabled, explicitly selecting an unnamed room
+opens Room notes edit mode automatically, including the imported-note picker.
+Existing notes are retained. Named rooms still open in read mode.
+
+## Available imported room names
+
+The edit-mode imported-note dropdown hides names already saved on rooms in the
+same map. Save a rename or clear the name to release it for another assignment.
+Matching trims surrounding whitespace and ignores case; unsaved drafts do not
+reserve names. Imported records are retained, not deleted.
+
+## Room edit marker and imported-note management
+
+While editing room notes, an amber tint/outline and Editing room notes label mark
+the selected room on the admin map. Save/Cancel removes only this decoration;
+fog is never temporarily changed. In Import room notes, List imported notes opens
+all names/Markdown with assignment status. Confirm deletion of unassigned entries;
+assigned entries are protected by both UI and server validation.
+
+## Named / unnamed area overview
+
+Enable Select room (fog unchanged), then use Show named / unnamed areas beneath
+it to tint saved named areas green and unnamed areas red. The same button hides
+the colours; unchecking selection mode hides/resets them too. Admin-only coverage
+includes hidden areas without changing fog. The amber edit marker stays above it.
