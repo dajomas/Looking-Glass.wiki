@@ -142,3 +142,34 @@ Room selection and note editing are separate: click Edit room to show the input
 fields instead of the rendered name/notes. Save room and Cancel return to reading.
 Formatting buttons operate on the textarea selection; paste Markdown with Ctrl+V
 or Command+V. Normal map keyboard shortcuts remain suppressed in input fields.
+
+## Campaign search shortcut
+
+On campaign-context admin pages, **Ctrl+K / ⌘+K** opens campaign quick navigation when
+focus is not in another text field and no other dialog is open. In the search dialog,
+Arrow Up/Down selects result links, Enter opens a result, Tab follows normal dialog focus,
+and Escape closes and restores focus. The **Search campaign** link remains available
+without shortcuts/JavaScript. Results inspect DM content; they do not invoke map controls.
+
+## Double-reveal selection
+
+When **Select double-reveal room (fog unchanged)** is enabled, a primary click/tap inside the
+map selects that room for configuration/appearance actions and cancels queued fog/door taps.
+Secondary clicks do not change fog in this mode. Pan/zoom gestures remain handled by PanZoom.
+Disable the mode to restore normal map gestures. Room-note selection and double-reveal
+selection are mutually exclusive. Revealing true artwork and following a link always require
+explicit controls, not a second ordinary map click. Fog Ctrl+Z remains separate from the
+**Undo appearance change** button.
+
+
+## Ctrl-left-click Double Reveal shortcut
+
+In normal admin fog mode (Reveal or Hide), Ctrl-left-click inside an amber 2 room reveals
+its true artwork without changing fog. If it has a destination, a cyan ↗ badge replaces
+2; another Ctrl-left-click confirms travel. Source visibility and the active player map
+are required for travel. A 600 ms post-reveal guard prevents accidental rapid follow-up.
+
+Ctrl-primary is reserved and never performs ordinary fog/door/transition/zoom actions.
+Plain clicks, right-clicks, double-click zoom, Ctrl-wheel and drag/pinch retain existing
+behavior. Selection modes keep their selection behavior and hide the badges. Use Done —
+return to fog to leave Double Reveal selection. Labels wrap inside the sidebar.

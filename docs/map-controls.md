@@ -194,3 +194,28 @@ panels, dialogs, map and viewer are unchanged.
 
 After deploying this CSS-only follow-up, hard-refresh the admin page to bypass
 cached `admin.css`. No template, JavaScript or database changes are required.
+
+## Double-reveal controls
+
+The fog editor's **Double reveal** disclosure contains alternate-image upload and DM-only
+preview links, a non-mutating room-selection mode, per-room enable/destination settings,
+explicit true/initial appearance actions, and independent appearance Undo. The selected
+room is highlighted; configured rooms are listed with their current appearance. Invalidated
+geometry is marked inactive and can be removed before reconfiguration.
+
+The normal Reveal/Hide modes and fog Undo/Ctrl+Z retain their behavior. Turn double-reveal
+selection off to use normal fog and door clicks. With selection enabled, clicking a room
+selects it only; it never automatically reveals truth or switches maps. A separate confirmed
+**Open destination map** action is available only for a visible true room on the active map.
+No player-facing travel control is added.
+
+
+## Double Reveal markers
+
+Amber 2 marks configured rooms awaiting true artwork; cyan ↗ marks true rooms with an
+assigned destination. Ctrl-left-click anywhere inside the room performs the marked
+action. The second reveal does not automatically travel. A later click asks for travel
+confirmation, requiring visible source fog and the active player map. Badges stay
+screen-sized on zoom, use the saved selection point, and never appear on player screens.
+Invalid geometry has no badge. Hidden-room artwork may be prepared without revealing fog.
+See docs/usage.md for stale-state handling and the 600 ms rapid-tap guard.

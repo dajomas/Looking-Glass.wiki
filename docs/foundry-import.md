@@ -14,6 +14,27 @@ Foundry v11+ worlds use **LevelDB directories**, which can't be uploaded
 directly. Use *Export Data* on the scene, or unpack with the official CLI:
 `fvtt package unpack -n <world> --type World` gives JSON per scene.
 
+## NeDB record histories
+
+NeDB newline-delimited records are replayed in file order. A document with an
+`_id` replaces that ID's current document. A record with a truthy `$$deleted`
+value removes it; a later document can recreate the same ID. Deleting an absent
+ID has no effect. Identified records require non-empty string IDs; malformed
+IDs produce an import error. IDs are case-sensitive and are not trimmed.
+
+Non-deleted documents without `_id` are retained independently. Anonymous
+deletion records and non-object lines are ignored. Live identified documents
+are returned in insertion order, followed by anonymous documents in source
+order. Updating an ID keeps its position; deleting and recreating it inserts it
+after the other live IDs. Wall sets without usable segments are omitted. A direct
+import with no usable walls reports `No walls found`; a ZIP with no supported
+wall sets reports the ZIP import error.
+
+This replay applies to NeDB record histories, including histories inside ZIP
+packs. A complete JSON object or array follows JSON import rules, not NeDB replay.
+Saved source bytes and walls already copied to maps are not rewritten by parsing;
+review the selected wall set before explicitly applying it to an existing map.
+
 ## Select a wall set and reuse the database
 
 A database may contain many scenes, including variants of the same location.
@@ -86,6 +107,52 @@ editor. Nudge with the arrow buttons (Shift = 10 px) or type values, then
 press **Apply alignment**. The preview updates instantly. Fog is recalculated
 when you apply.
 
+## Numeric geometry and calibration
+
+Converted wall coordinates, scene origins and derived coordinates must be finite.
+Explicit scene dimensions, grid sizes, UVTT pixels-per-grid and map sizes must be
+positive and finite; scene padding must be non-negative and finite. Omitted or
+null optional size/grid metadata uses the documented defaults. Explicit zero or
+negative sizes/scales and nonnumeric grid values are rejected, not defaulted.
+Negative coordinates and image offsets are supported, as are finite numeric
+strings. Metadata-free wall lists remain supported with unit calibration.
+
+Target-map calibration and the resulting endpoint coordinates are validated before
+wall replacement, including when retaining a map's existing calibration. Numeric
+values that overflow during padding, scaling or transformation are rejected.
+A finite source value alone does not guarantee that its target transform is usable.
+
+A direct numeric validation failure produces an import error. ZIPs retain their
+per-entry policy: an invalid entry can be skipped while usable companion entries
+are imported; a ZIP with no supported wall sets is rejected. Review the selected
+wall set before applying it. Records without usable wall coordinates and
+zero-length wall segments retain their wall-list omission behavior.
+
+## Malformed input and partial imports
+
+Expected input failures such as unusable Foundry door conversions, non-iterable
+wall/geometry containers, non-object UVTT resolution/origin/size metadata and
+malformed portal records or endpoints produce an import error. Portal endpoints
+used to form a segment must be objects containing both `x` and `y`.
+
+This validation does not impose a new strict schema on all inputs. Existing
+falsy/default handling and iterable filtering remain, as do omission of unusable
+Foundry coordinates, filtering of incomplete standard-UVTT polyline points and
+ignoring portal bounds too short to form a segment. Numeric and calibration rules
+above still apply. Saved source bytes and existing map walls are not repaired.
+
+ZIP validation remains per entry, not all-or-nothing: malformed entries can be
+skipped while usable companions import. An invalid-only pack is rejected. Review
+the resulting wall sets and original source indexes before applying geometry.
+
+When creating a map with accompanying walls, an invalid wall import can leave
+the successfully imported map and report that its walls were not imported. A
+source rejected during parsing is not saved; if parsing succeeds and a later
+target-calibration/application check rejects it, the already saved source can
+remain available. Explicit wall imports and source inspections report rejection
+instead of treating the upload as a successful wall replacement. File-size errors
+outside wall parsing and image-file cleanup have their existing separate behavior.
+
 ## Tips for clean areas
 
 - Walls only need to *nearly* meet. Lines are drawn `fog.wall_thickness` px
@@ -152,7 +219,7 @@ artwork and walls intact.
 | Door | Blue solid | Blocks when Doors split areas is on |
 | Locked Door | Orange dashed | Same boundary rule; double-click its arrow to unlock only |
 | Unlocked Door | Orange solid | Same boundary rule; double-click to lock |
-| Secret door | Purple dashed | Blocks when Doors split areas is on |
+| Secret door | Purple dashed | Same boundary rule |
 | Window / terrain | Green solid | Blocks areas |
 | Invisible wall | Yellow dashed | Blocks areas |
 | Ethereal | Grey dashed | Never blocks (source semantics) |
